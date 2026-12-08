@@ -1,14 +1,19 @@
-import os
-import sys
 import json
+import os
 import shutil
-from yaml import safe_load
-from typing import Any, Dict
+import sys
 from datetime import datetime
+from typing import Any
+
+from dill import dump as dill_dump
+from dill import load as dill_load
+from numpy import load as numpy_load
+from numpy import ndarray
+from numpy import save as numpy_save
+from pandas import DataFrame, read_csv
+from yaml import safe_load
+
 from src.exception import MyException
-from pandas import read_csv, DataFrame
-from dill import load as dill_load, dump as dill_dump
-from numpy import load as numpy_load, save as numpy_save, ndarray
 
 
 def get_current_timestamp() -> str:
@@ -70,7 +75,7 @@ def save_df_as_csv(df: DataFrame, filepath: str, **kwargs: Any) -> None:
         raise MyException(e, sys) from e
 
 
-def read_yaml_file(filepath: str = "params.yaml") -> Any:
+def read_yaml_file(filepath: str = "config/params.yml") -> Any:
     """
     Read and parse a YAML file safely.
 
@@ -84,7 +89,7 @@ def read_yaml_file(filepath: str = "params.yaml") -> Any:
         MyException: If reading or parsing fails.
     """
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, encoding="utf-8") as f:
             data = safe_load(f)
         return data
 
@@ -187,12 +192,12 @@ def save_numpy_array(np_array: ndarray, filepath: str, **kwargs: Any) -> None:
         raise MyException(e, sys) from e
 
 
-def save_as_json(data: Dict[str, Any], filepath: str, **kwargs: Any) -> None:
+def save_as_json(data: dict[str, Any], filepath: str, **kwargs: Any) -> None:
     """
     Save a dictionary as a JSON file.
 
     Args:
-        data (Dict[str, Any]): Dictionary to save.
+        data (dict[str, Any]): Dictionary to save.
         filepath (str): Location where the JSON file will be saved.
         **kwargs: Additional keyword arguments for json.dump().
 
@@ -240,3 +245,17 @@ def remove_pycache(root_dir: str) -> int:
 
     except Exception as e:
         raise MyException(e, sys) from e
+
+
+__all__ = [
+    "get_current_timestamp",
+    "read_csv_file",
+    "save_df_as_csv",
+    "read_yaml_file",
+    "load_object",
+    "save_object",
+    "load_numpy_array",
+    "save_numpy_array",
+    "save_as_json",
+    "remove_pycache",
+]

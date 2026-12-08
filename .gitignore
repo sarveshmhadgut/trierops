@@ -5,13 +5,16 @@ __pycache__/
 
 .DS_Store
 .env
+.env.*
+!.env.example
 local_s3/
 .vs_code/
 .vscode/
 flow.txt
 notebooks/*.csv
-test.ipynb
+*.ipynb
 *.pem
+*.pkl
 # DVC
 /data
 /models

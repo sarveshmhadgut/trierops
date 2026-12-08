@@ -88,10 +88,35 @@ h1 {
 .main-title {
     font-family: 'Avenir Next Condensed', sans-serif;
     font-weight: 700;
+    margin-bottom: 1.5rem;
     background: linear-gradient(45deg, #79d2ff, #79d2ff);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+}
+
+.title-brand {
+    -webkit-text-fill-color: #79d2ff;
+}
+
+.title-sub {
+    -webkit-text-fill-color: #FFE699;
+}
+
+.error-banner {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--error-color);
+    background: rgba(248, 113, 113, 0.14);
+    color: var(--text-primary);
+    font-size: 0.95rem;
+}
+
+.result-label {
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+    text-align: center;
 }
 
 .title-highlight {
@@ -106,11 +131,6 @@ h1 {
     color: var(--accent-color);
     margin-bottom: 0.5rem;
     letter-spacing: 0.05em;
-}
-
-/* Slight tweak for textarea focus to match label */
-textarea:focus {
-    border-color: var(--accent-color);
 }
 
 form {
@@ -150,9 +170,8 @@ textarea::placeholder {
 }
 
 textarea:focus {
-    border-color: #78D2FF4D;
+    border-color: var(--accent-color);
     background: #78D2FF17;
-    outline: none;
 }
 
 button {
@@ -187,18 +206,28 @@ button:disabled {
     -webkit-backdrop-filter: blur(15px);
     border: 1px solid #8FFFE74D;
     border-radius: 12px;
-    padding: 0;
+    padding: 1rem;
     margin-top: 1rem;
     color: var(--success-color);
     text-align: center;
     font-weight: 500;
     font-size: 1rem;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
     animation: slideIn 0.3s ease-out;
     overflow: hidden;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes slideIn {
@@ -225,9 +254,9 @@ button:disabled {
 }
 
 .negative {
-    background: #F2940026;
-    border-color: #f2300066;
-    color: #f23000;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #ff8a75;
 }
 
 /* Responsive design */
@@ -255,7 +284,7 @@ button:disabled {
 
     textarea {
         min-height: 120px;
-        font-size: 0.95rem;
+        font-size: 1rem;
     }
 
     button {
@@ -285,7 +314,7 @@ button:disabled {
 
     textarea {
         padding: 0.625rem 0.875rem;
-        font-size: 0.9rem;
+        font-size: 1rem;
     }
 
     button {
@@ -309,4 +338,14 @@ button:disabled {
 *:focus-visible {
     outline: 2px solid var(--success-color);
     outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

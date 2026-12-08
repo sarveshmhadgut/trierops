@@ -1,20 +1,21 @@
 import os
 import sys
-import mlflow
-import dagshub
-from dotenv import load_dotenv
 from datetime import datetime
-from src.logger import logging
-from typing import Optional
-from src.exception import MyException
-from mlflow.tracking.client import MlflowClient
+
+import dagshub
+import mlflow
+from dotenv import load_dotenv
 from mlflow.entities.model_registry import ModelVersion
-from src.entity.config_entity import ModelPromotionConfig
+from mlflow.tracking.client import MlflowClient
+
 from src.constants import (
+    DAGSHUB_TOKEN,
     DAGSHUB_URI,
     DAGSHUB_USERNAME,
-    DAGSHUB_TOKEN,
 )
+from src.entity.config_entity import ModelPromotionConfig
+from src.exception import MyException
+from src.logger import logging
 
 load_dotenv()
 
@@ -34,7 +35,7 @@ class ModelPromotion:
 
     def __init__(
         self,
-        model_promotion_config: ModelPromotionConfig = None,
+        model_promotion_config: ModelPromotionConfig | None = None,
     ) -> None:
         """
         Initializes the ModelPromotion class with configuration.
@@ -48,13 +49,9 @@ class ModelPromotion:
         """
         try:
             if model_promotion_config is None:
-                self.model_promotion_config: ModelPromotionConfig = (
-                    ModelPromotionConfig()
-                )
+                self.model_promotion_config: ModelPromotionConfig = ModelPromotionConfig()
             else:
-                self.model_promotion_config: ModelPromotionConfig = (
-                    model_promotion_config
-                )
+                self.model_promotion_config = model_promotion_config
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -79,9 +76,7 @@ class ModelPromotion:
         """
         try:
             if not dagshub_token:
-                raise EnvironmentError(
-                    "DAGSHUB_TOKEN environment variable is not set for MLflow tracking."
-                )
+                raise OSError("DAGSHUB_TOKEN environment variable is not set for MLflow tracking.")
 
             dagshub_token = dagshub_token.strip()
 
@@ -114,9 +109,7 @@ class ModelPromotion:
             new_champion_version (str): The version of the new model being promoted.
         """
         try:
-            current_champion = client.get_model_version_by_alias(
-                name=model_name, alias="champion"
-            )
+            current_champion = client.get_model_version_by_alias(name=model_name, alias="champion")
             if current_champion and current_champion.version != new_champion_version:
                 client.set_model_version_tag(
                     name=model_name,
@@ -160,7 +153,7 @@ class ModelPromotion:
             MyException: If promotion fails.
         """
         try:
-            target_model: Optional[ModelVersion] = None
+            target_model: ModelVersion | None = None
 
             is_challenger = False
             try:
@@ -195,9 +188,7 @@ class ModelPromotion:
             )
 
             if is_challenger:
-                client.delete_registered_model_alias(
-                    name=model_name, alias="challenger"
-                )
+                client.delete_registered_model_alias(name=model_name, alias="challenger")
 
             return True
 
@@ -215,9 +206,9 @@ class ModelPromotion:
         try:
             logging.info("Starting Model Promotion...")
 
-            dagshub_uri: str = os.getenv(DAGSHUB_URI)
-            dagshub_username: str = os.getenv(DAGSHUB_USERNAME)
-            dagshub_token: str = os.getenv(DAGSHUB_TOKEN)
+            dagshub_uri: str = os.getenv(DAGSHUB_URI) or ""
+            dagshub_username: str = os.getenv(DAGSHUB_USERNAME) or ""
+            dagshub_token: str = os.getenv(DAGSHUB_TOKEN) or ""
             model_name: str = self.model_promotion_config.registered_model_name
 
             mlflow_client: MlflowClient = self._get_mlflow_client(
@@ -227,9 +218,7 @@ class ModelPromotion:
             )
 
             logging.info("Promoting latest model...")
-            status = self.promote_latest_model(
-                model_name=model_name, client=mlflow_client
-            )
+            status = self.promote_latest_model(model_name=model_name, client=mlflow_client)
 
             if status:
                 logging.info("Model Promotion complete.")
@@ -257,3 +246,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["ModelPromotion", "main"]

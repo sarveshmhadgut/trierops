@@ -1,0 +1,119 @@
+name: TrierOps CI
+
+on:
+  push:
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      promote_model:
+        description: "Promote model after pipeline tests pass"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  code-checks:
+    name: Lint and Compile Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.10
+
+      - name: Sync Dependencies
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Run Ruff Format Check
+        run: uvx ruff format --check .
+
+      - name: Run Ruff Check
+        run: uvx ruff check .
+
+      - name: Run Type Check (mypy)
+        run: uvx mypy src app --explicit-package-bases --ignore-missing-imports
+
+      - name: Run Dependency Vulnerability Scan
+        run: uv export --frozen --no-dev --no-hashes -o /tmp/requirements.txt && uvx pip-audit -r /tmp/requirements.txt
+
+      - name: Compile Check
+        run: uv run python -m compileall -q src app tests main.py
+
+      - name: Run Offline Unit Tests
+        env:
+          AWS_ACCESS_KEY_ID: goofy-ahh-aws-key
+          AWS_SECRET_ACCESS_KEY: goofy-ahh-aws-secret
+          AWS_DEFAULT_REGION: us-east-1
+          DATASET_BUCKET_NAME: mock-trierops-bucket
+          DAGSHUB_URI: https://example.com
+          DAGSHUB_USERNAME: test-user
+          DAGSHUB_TOKEN: goofy-ahh-dagshub-key
+          DAGSHUB_REPO: test-repo
+          GOOGLE_API_KEY: goofy-ahh-google-key
+          LANGCHAIN_API_KEY: goofy-ahh-langchain-key
+          LANGCHAIN_TRACING_V2: "false"
+          LANGSMITH_TRACING: "false"
+        run: uv run pytest tests/app tests/src
+
+  pipeline-tests:
+    name: DVC Pipeline and Model Tests
+    needs: code-checks
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      DAGSHUB_URI: ${{ secrets.DAGSHUB_URI }}
+      DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+      DAGSHUB_REPO: ${{ secrets.DAGSHUB_REPO }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      DATASET_BUCKET_NAME: ${{ secrets.DATASET_BUCKET_NAME }}
+      PYTHONPATH: .
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.10
+
+      - name: Sync Dependencies
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Run DVC Pipeline
+        run: uv run dvc repro
+
+      - name: Run Model Tests
+        env:
+          MLFLOW_STAGE: Staging
+        run: uv run python tests/model_tests.py
+
+      - name: Run App Tests
+        run: uv run pytest tests/app/test_app.py
+
+      - name: Promote Model
+        if: success() && inputs.promote_model == true
+        run: uv run python src/model/model_promotion.py
+
+      - name: Upload Vectorizer Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: vectorizer
+          path: files/models/vectorizer.pkl

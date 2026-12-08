@@ -74,3 +74,12 @@ class ModelEvaluationArtifacts:
 
     metrics_filepath: str
     model_info_filepath: str
+
+
+__all__ = [
+    "DataIngestionArtifacts",
+    "DataPreprocessingArtifacts",
+    "FeatureEngineeringArtifacts",
+    "ModelTrainingArtifacts",
+    "ModelEvaluationArtifacts",
+]

@@ -1,21 +1,21 @@
+import json
 import os
 import sys
-import json
-import mlflow
-import dagshub
 from datetime import datetime
-from typing import Dict
+
+import dagshub
+import mlflow
 from dotenv import load_dotenv
-from src.logger import logging
-from src.exception import MyException
 from mlflow.tracking import MlflowClient
-from src.entity.config_entity import ModelRegistrationConfig
+
 from src.constants import (
-    DAGSHUB_URI,
     DAGSHUB_REPO,
+    DAGSHUB_URI,
     DAGSHUB_USERNAME,
 )
-
+from src.entity.config_entity import ModelRegistrationConfig
+from src.exception import MyException
+from src.logger import logging
 
 load_dotenv()
 
@@ -33,9 +33,7 @@ class ModelRegistration:
         - Tag the registered model as 'Staging'.
     """
 
-    def __init__(
-        self, model_registration_config: ModelRegistrationConfig = None
-    ) -> None:
+    def __init__(self, model_registration_config: ModelRegistrationConfig | None = None) -> None:
         """
         Initializes the ModelRegistration class with the configuration.
 
@@ -48,20 +46,14 @@ class ModelRegistration:
         """
         try:
             if model_registration_config is None:
-                self.model_registration_config: ModelRegistrationConfig = (
-                    ModelRegistrationConfig()
-                )
+                self.model_registration_config: ModelRegistrationConfig = ModelRegistrationConfig()
             else:
-                self.model_registration_config: ModelRegistrationConfig = (
-                    model_registration_config
-                )
+                self.model_registration_config = model_registration_config
 
         except Exception as e:
             raise MyException(e, sys) from e
 
-    def _connect_dagshub(
-        self, dagshub_uri: str, dagshub_repo: str, dagshub_username: str
-    ) -> None:
+    def _connect_dagshub(self, dagshub_uri: str, dagshub_repo: str, dagshub_username: str) -> None:
         """
         Sets up MLflow tracking URI and DagsHub context connection.
         Logging level is temporarily set to WARNING to suppress initialization noise.
@@ -79,13 +71,11 @@ class ModelRegistration:
             logging.getLogger().setLevel(logging.WARNING)
 
             # Set environment variables for MLflow authentication
-            dagshub_token = os.getenv("DAGSHUB_TOKEN")
+            dagshub_token = os.getenv("DAGSHUB_TOKEN") or ""
             if dagshub_token:
                 dagshub_token = dagshub_token.strip()
             os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_username
-            os.environ["MLFLOW_TRACKING_PASSWORD"] = (
-                dagshub_token if dagshub_token else ""
-            )
+            os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token if dagshub_token else ""
             mlflow.set_tracking_uri(dagshub_uri)
             if dagshub_token:
                 dagshub.auth.add_app_token(dagshub_token)
@@ -96,7 +86,7 @@ class ModelRegistration:
         finally:
             logging.getLogger().setLevel(logging.INFO)
 
-    def _read_model_info(self, model_info_filepath: str) -> Dict[str, str]:
+    def _read_model_info(self, model_info_filepath: str) -> dict[str, str]:
         """
         Reads the local model info JSON file to extract MLflow run ID and artifact path.
 
@@ -104,25 +94,25 @@ class ModelRegistration:
             model_info_filepath (str): Local path to the model info JSON report.
 
         Returns:
-            Dict[str, str]: Dictionary containing 'run_id' and 'model_path'.
+            dict[str, str]: Dictionary containing 'run_id' and 'model_path'.
 
         Raises:
             MyException: If reading model info fails.
         """
         try:
-            with open(model_info_filepath, "r") as file:
+            with open(model_info_filepath) as file:
                 model_info: dict = json.load(file)
             return model_info
         except Exception as e:
             raise MyException(e, sys) from e
 
-    def _register_model(self, model_name: str, model_info: Dict[str, str]) -> None:
+    def _register_model(self, model_name: str, model_info: dict[str, str]) -> None:
         """
         Registers the model in the MLflow Model Registry and sets its stage tag.
 
         Args:
             model_name (str)           : The name under which the model will be registered.
-            model_info (Dict[str, str]): Contains the MLflow 'run_id' and 'model_path'.
+            model_info (dict[str, str]): Contains the MLflow 'run_id' and 'model_path'.
 
         Raises:
             MyException: If registration fails.
@@ -130,14 +120,12 @@ class ModelRegistration:
         try:
             model_uri: str = f"runs:/{model_info['run_id']}/{model_info['model_path']}"
 
-            registered_model = mlflow.register_model(
-                model_uri=model_uri, name=model_name
-            )
+            registered_model = mlflow.register_model(model_uri=model_uri, name=model_name)
 
             client: MlflowClient = mlflow.tracking.MlflowClient()
 
             tags = {
-                "app": "Doxa",
+                "app": "TrierOps (Doxa)",
                 "author": "sarveshmhadgut",
             }
 
@@ -164,9 +152,7 @@ class ModelRegistration:
                     value="Suspended",
                 )
 
-                client.delete_registered_model_alias(
-                    name=model_name, alias="challenger"
-                )
+                client.delete_registered_model_alias(name=model_name, alias="challenger")
                 client.set_registered_model_alias(
                     name=model_name, version=old_challenger.version, alias="suspended"
                 )
@@ -202,9 +188,9 @@ class ModelRegistration:
         try:
             logging.info("Starting model registration...")
 
-            dagshub_uri: str = os.getenv(DAGSHUB_URI)
-            dagshub_repo: str = os.getenv(DAGSHUB_REPO)
-            dagshub_username: str = os.getenv(DAGSHUB_USERNAME)
+            dagshub_uri: str = os.getenv(DAGSHUB_URI) or ""
+            dagshub_repo: str = os.getenv(DAGSHUB_REPO) or ""
+            dagshub_username: str = os.getenv(DAGSHUB_USERNAME) or ""
 
             logging.info("Connecting to DagsHub...")
             self._connect_dagshub(
@@ -214,22 +200,14 @@ class ModelRegistration:
             )
 
             logging.info("Reading model info...")
-            registered_model_name: str = (
-                self.model_registration_config.registered_model_name
-            )
+            registered_model_name: str = self.model_registration_config.registered_model_name
 
-            model_info_filepath: str = (
-                self.model_registration_config.model_info_filepath
-            )
+            model_info_filepath: str = self.model_registration_config.model_info_filepath
 
-            model_info: dict = self._read_model_info(
-                model_info_filepath=model_info_filepath
-            )
+            model_info: dict = self._read_model_info(model_info_filepath=model_info_filepath)
 
             logging.info("Registering model...")
-            self._register_model(
-                model_name=registered_model_name, model_info=model_info
-            )
+            self._register_model(model_name=registered_model_name, model_info=model_info)
 
             logging.info("Model Registration complete")
 
@@ -237,7 +215,7 @@ class ModelRegistration:
             raise MyException(e, sys) from e
 
 
-def main():
+def main() -> None:
     """
     Main execution function for the model registration component.
 
@@ -245,9 +223,7 @@ def main():
         MyException: If model registration fails.
     """
     try:
-        model_registrant: ModelRegistration = ModelRegistration(
-            model_registration_config=None
-        )
+        model_registrant: ModelRegistration = ModelRegistration(model_registration_config=None)
         model_registrant.initiate_model_registration()
 
     except Exception as e:
@@ -256,3 +232,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["ModelRegistration", "main"]

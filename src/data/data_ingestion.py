@@ -1,22 +1,23 @@
 import os
 import sys
+
 import pandas as pd
-from src.logger import logging
 from dotenv import load_dotenv
-from typing import Optional, Tuple
-from src.exception import MyException
-from src.configuration import aws_connection
 from sklearn.model_selection import train_test_split
-from src.entity.config_entity import DataIngestionConfig
-from src.entity.artifact_entity import DataIngestionArtifacts
-from src.utils.main_utils import save_df_as_csv, read_yaml_file
+
+from src.configuration import aws_connection
 from src.constants import (
-    DATASET_BUCKET_NAME,
     AWS_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY,
-    AWS_REGION,
     AWS_CSV_FILENAME,
+    AWS_REGION,
+    AWS_SECRET_ACCESS_KEY,
+    DATASET_BUCKET_NAME,
 )
+from src.entity.artifact_entity import DataIngestionArtifacts
+from src.entity.config_entity import DataIngestionConfig
+from src.exception import MyException
+from src.logger import logging
+from src.utils.main_utils import read_yaml_file, save_df_as_csv
 
 load_dotenv()
 pd.set_option("future.no_silent_downcasting", True)
@@ -27,38 +28,36 @@ class DataIngestion:
     Orchestrates data ingestion for the IMDb sentiment analysis project.
 
     Responsibilities:
-        - Load ingestion hyperparameters from params.yaml.
+        - Load ingestion hyperparameters from config/params.yml.
         - Fetch dataset from S3.
         - Apply primitive preprocessing.
         - Split into train/test sets.
         - Persist splits to disk and return artifact metadata.
     """
 
-    def __init__(
-        self, data_ingestion_config: Optional[DataIngestionConfig] = None
-    ) -> None:
+    def __init__(self, data_ingestion_config: DataIngestionConfig | None = None) -> None:
         """
         Initialize DataIngestion with configuration.
 
-        If no config object is provided, the configuration is read from params.yaml
+        If no config object is provided, the configuration is read from config/params.yml
         under the 'data_ingestion' section.
 
         Args:
-            data_ingestion_config (Optional[DataIngestionConfig]):
+            data_ingestion_config (DataIngestionConfig | None):
                 Preconstructed configuration object. If None, will be built
-                from params.yaml.
+                from config/params.yml.
         """
         try:
             if data_ingestion_config is None:
-                params: dict = read_yaml_file(filepath="params.yaml")
+                params: dict = read_yaml_file(filepath="config/params.yml")
                 data_ingestion_params: dict = params.get("data_ingestion", {})
 
                 self.data_ingestion_config: DataIngestionConfig = DataIngestionConfig(
-                    test_size=float(data_ingestion_params["test_size"]),
-                    random_state=int(data_ingestion_params["random_state"]),
+                    test_size=float(data_ingestion_params.get("test_size", 0.2)),
+                    random_state=int(data_ingestion_params.get("random_state", 42)),
                 )
             else:
-                self.data_ingestion_config: DataIngestionConfig = data_ingestion_config
+                self.data_ingestion_config = data_ingestion_config
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -86,9 +85,7 @@ class DataIngestion:
             if "sentiment" not in df.columns:
                 raise ValueError("Column 'sentiment' not found in input DataFrame.")
 
-            df: pd.DataFrame = df.loc[
-                df["sentiment"].isin(["positive", "negative"])
-            ].copy()
+            df = df.loc[df["sentiment"].isin(["positive", "negative"])].copy()
             return df
 
         except Exception as e:
@@ -99,8 +96,8 @@ class DataIngestion:
         df: pd.DataFrame,
         test_size: float,
         random_state: int,
-        stratify: Optional[pd.Series] = None,
-    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        stratify: pd.Series | None = None,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
         Split the DataFrame into training and testing sets.
 
@@ -108,11 +105,11 @@ class DataIngestion:
             df (pd.DataFrame): Processed DataFrame to split.
             test_size (float): Proportion of the dataset to include in the test split.
             random_state (int): Random seed for reproducibility.
-            stratify (Optional[pd.Series]):
+            stratify (pd.Series | None):
                 Column/array used for stratification. Typically df['sentiment'].
 
         Returns:
-            Tuple[pd.DataFrame, pd.DataFrame]:
+            tuple[pd.DataFrame, pd.DataFrame]:
                 A tuple containing (train_data, test_data).
 
         Raises:
@@ -152,10 +149,10 @@ class DataIngestion:
         try:
             logging.info("Starting Data Ingestion...")
 
-            bucket_name: str = os.getenv(key=DATASET_BUCKET_NAME)
-            aws_access_key: str = os.getenv(key=AWS_ACCESS_KEY_ID)
-            aws_secret_key: str = os.getenv(key=AWS_SECRET_ACCESS_KEY)
-            aws_region: str = os.getenv(key=AWS_REGION)
+            bucket_name: str = os.getenv(key=DATASET_BUCKET_NAME) or ""
+            aws_access_key: str = os.getenv(key=AWS_ACCESS_KEY_ID) or ""
+            aws_secret_key: str = os.getenv(key=AWS_SECRET_ACCESS_KEY) or ""
+            aws_region: str = os.getenv(key=AWS_REGION) or ""
 
             if not bucket_name:
                 raise ValueError("DATASET_BUCKET_NAME is not set in environment.")
@@ -172,17 +169,15 @@ class DataIngestion:
                 aws_region=aws_region,
             )
 
-            df: pd.DataFrame = s3.fetch_csv_from_s3(file_key=AWS_CSV_FILENAME)
+            df = s3.fetch_csv_from_s3(file_key=AWS_CSV_FILENAME)
 
             logging.info("Performing primitive preprocessing...")
             processed_df: pd.DataFrame = self._preprocess_data(df=df)
 
             logging.info("Splitting into training & testing data...")
 
-            stratify_series: Optional[pd.Series] = (
-                processed_df["sentiment"]
-                if "sentiment" in processed_df.columns
-                else None
+            stratify_series: pd.Series | None = (
+                processed_df["sentiment"] if "sentiment" in processed_df.columns else None
             )
 
             train_data, test_data = self._train_test_splitting(
@@ -210,7 +205,9 @@ class DataIngestion:
             )
 
             logging.info(
-                f"Raw train filepath: {data_ingestion_artifacts.raw_train_filepath}, Raw test filepath: {data_ingestion_artifacts.raw_test_filepath}",
+                "Raw train filepath: %s, Raw test filepath: %s",
+                data_ingestion_artifacts.raw_train_filepath,
+                data_ingestion_artifacts.raw_test_filepath,
             )
 
             logging.info("Data Ingestion complete.")
@@ -233,9 +230,7 @@ def main() -> DataIngestionArtifacts:
     """
     try:
         data_ingestor: DataIngestion = DataIngestion()
-        data_ingestion_artifacts: DataIngestionArtifacts = (
-            data_ingestor.initiate_data_ingestion()
-        )
+        data_ingestion_artifacts: DataIngestionArtifacts = data_ingestor.initiate_data_ingestion()
         return data_ingestion_artifacts
 
     except Exception as e:
@@ -244,3 +239,5 @@ def main() -> DataIngestionArtifacts:
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["DataIngestion", "main"]

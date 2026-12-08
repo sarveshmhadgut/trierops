@@ -1,29 +1,30 @@
 import os
 import sys
-from src.exception import MyException
-from src.logger import logging
-from src.utils.main_utils import read_yaml_file
+
 from src.data.data_ingestion import DataIngestion
 from src.data.data_preprocessing import DataPreprocessing
-from src.features.feature_engineering import FeatureEngineering
-from src.model.model_training import ModelTraining
-from src.model.model_evaluation import ModelEvaluation
-from src.model.model_registration import ModelRegistration
-from src.entity.config_entity import (
-    DataIngestionConfig,
-    DataPreprocessingConfig,
-    FeatureEngineeringConfig,
-    ModelTrainingConfig,
-    ModelEvaluationConfig,
-    ModelRegistrationConfig,
-)
 from src.entity.artifact_entity import (
     DataIngestionArtifacts,
     DataPreprocessingArtifacts,
     FeatureEngineeringArtifacts,
-    ModelTrainingArtifacts,
     ModelEvaluationArtifacts,
+    ModelTrainingArtifacts,
 )
+from src.entity.config_entity import (
+    DataIngestionConfig,
+    DataPreprocessingConfig,
+    FeatureEngineeringConfig,
+    ModelEvaluationConfig,
+    ModelRegistrationConfig,
+    ModelTrainingConfig,
+)
+from src.exception import MyException
+from src.features.feature_engineering import FeatureEngineering
+from src.logger import logging
+from src.model.model_evaluation import ModelEvaluation
+from src.model.model_registration import ModelRegistration
+from src.model.model_training import ModelTraining
+from src.utils.main_utils import read_yaml_file
 
 terminal_width: int = os.get_terminal_size().columns if os.isatty(1) else 80
 
@@ -34,7 +35,7 @@ class TrainPipeline:
 
     Responsibilities:
         - Configure and initialize all pipeline stages.
-        - Execute stages sequentially: Ingestion -> Preprocessing -> Feature Engineering -> Training -> Evaluation -> Registration.
+        - Execute stages sequentially from Ingestion through Registration.
         - Pass artifacts between stages.
 
     Stages:
@@ -49,49 +50,47 @@ class TrainPipeline:
     def __init__(self) -> None:
         """
         Initialize the TrainPipeline by constructing stage configurations
-        from params.yaml.
+        from config/params.yml.
 
         Raises:
             MyException: If initialization fails.
         """
         try:
-            params = read_yaml_file(filepath="params.yaml")
+            params = read_yaml_file(filepath="config/params.yml")
+            di_params = params.get("data_ingestion", {})
+            dp_params = params.get("data_preprocessing", {})
+            fe_params = params.get("feature_engineering", {})
+            mt_params = params.get("model_training", {})
 
             self.data_ingestion_config: DataIngestionConfig = DataIngestionConfig(
-                test_size=float(params["data_ingestion"]["test_size"]),
-                random_state=int(params["data_ingestion"]["random_state"]),
+                test_size=float(di_params.get("test_size", 0.2)),
+                random_state=int(di_params.get("random_state", 42)),
             )
 
-            self.data_preprocessing_config: DataPreprocessingConfig = (
-                DataPreprocessingConfig(
-                    features=list(params["data_preprocessing"]["features"]),
-                    target=str(params["data_preprocessing"]["target"]),
-                )
+            self.data_preprocessing_config: DataPreprocessingConfig = DataPreprocessingConfig(
+                features=list(dp_params.get("features", [])),
+                target=str(dp_params.get("target", "")),
             )
 
-            self.feature_engineering_config: FeatureEngineeringConfig = (
-                FeatureEngineeringConfig(
-                    max_features=int(params["feature_engineering"]["max_features"]),
-                    feature=str(params["feature_engineering"]["feature"]),
-                    target=str(params["data_preprocessing"]["target"]),
-                )
+            self.feature_engineering_config: FeatureEngineeringConfig = FeatureEngineeringConfig(
+                max_features=int(fe_params.get("max_features", 5000)),
+                feature=str(fe_params.get("feature", "")),
+                target=str(dp_params.get("target", "")),
             )
 
             self.model_training_config: ModelTrainingConfig = ModelTrainingConfig(
-                target=str(params["model_training"]["target"]),
-                c=float(params["model_training"]["c"]),
-                solver=str(params["model_training"]["solver"]),
-                penalty=str(params["model_training"]["penalty"]),
-                max_iter=int(params["model_training"]["max_iter"]),
+                target=str(mt_params.get("target", "")),
+                c=float(mt_params.get("c", 1.0)),
+                solver=str(mt_params.get("solver", "liblinear")),
+                penalty=str(mt_params.get("penalty", "l2")),
+                max_iter=int(mt_params.get("max_iter", 100)),
             )
 
             self.model_evaluation_config: ModelEvaluationConfig = ModelEvaluationConfig(
-                target=str(params["model_training"]["target"]),
+                target=str(mt_params.get("target", "")),
             )
 
-            self.model_registration_config: ModelRegistrationConfig = (
-                ModelRegistrationConfig()
-            )
+            self.model_registration_config: ModelRegistrationConfig = ModelRegistrationConfig()
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -248,30 +247,22 @@ class TrainPipeline:
 
             # Stage 1: Data Ingestion
             logging.info("Stage 1: Data Ingestion")
-            data_ingestion_artifacts: DataIngestionArtifacts = (
-                self.start_data_ingestion()
-            )
+            self.start_data_ingestion()
             print("-" * terminal_width)
 
             # Stage 2: Data Preprocessing
             logging.info("Stage 2: Data Preprocessing")
-            data_preprocessing_artifacts: DataPreprocessingArtifacts = (
-                self.start_data_preprocessing()
-            )
+            self.start_data_preprocessing()
             print("-" * terminal_width)
 
             # Stage 3: Feature Engineering
             logging.info("Stage 3: Feature Engineering")
-            feature_engineering_artifacts: FeatureEngineeringArtifacts = (
-                self.start_feature_engineering()
-            )
+            self.start_feature_engineering()
             print("-" * terminal_width)
 
             # Stage 4: Model Training
             logging.info("Stage 4: Model Training")
-            model_training_artifacts: ModelTrainingArtifacts = (
-                self.start_model_training()
-            )
+            self.start_model_training()
             print("-" * terminal_width)
 
             # Stage 5: Model Evaluation
@@ -292,3 +283,6 @@ class TrainPipeline:
             logging.info("Training pipeline failed!")
             print("=" * terminal_width)
             raise MyException(e, sys) from e
+
+
+__all__ = ["TrainPipeline"]

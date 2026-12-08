@@ -1,4 +1,4 @@
 [core]
     remote = s3_remote
 ['remote "s3_remote"']
-    url = s3://doxa-dvc-bucket
+    url = s3://trierops-dvc-bucket

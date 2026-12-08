@@ -1,12 +1,13 @@
 import sys
+
 import pandas as pd
-from typing import Optional
-from src.logger import logging
-from src.exception import MyException
 from sklearn.linear_model import LogisticRegression
-from src.entity.config_entity import ModelTrainingConfig
+
 from src.entity.artifact_entity import ModelTrainingArtifacts
-from src.utils.main_utils import save_object, read_csv_file, read_yaml_file
+from src.entity.config_entity import ModelTrainingConfig
+from src.exception import MyException
+from src.logger import logging
+from src.utils.main_utils import read_csv_file, read_yaml_file, save_object
 
 
 class ModelTraining:
@@ -22,33 +23,33 @@ class ModelTraining:
 
     def __init__(
         self,
-        model_training_config: Optional[ModelTrainingConfig] = None,
+        model_training_config: ModelTrainingConfig | None = None,
     ) -> None:
         """
         Initialize ModelTraining with an optional configuration object.
 
-        If no configuration is provided, parameters are loaded from params.yaml
+        If no configuration is provided, parameters are loaded from config/params.yml
         under the 'model_training' section.
 
         Args:
-            model_training_config (Optional[ModelTrainingConfig]):
+            model_training_config (ModelTrainingConfig | None):
                 Optional pre-built configuration. If None, configuration will be
-                constructed from params.yaml.
+                constructed from config/params.yml.
         """
         try:
             if model_training_config is None:
-                params: dict = read_yaml_file(filepath="params.yaml")
+                params: dict = read_yaml_file(filepath="config/params.yml")
                 model_training_params: dict = params.get("model_training", {})
 
                 self.model_training_config: ModelTrainingConfig = ModelTrainingConfig(
-                    target=str(model_training_params["target"]),
-                    c=float(model_training_params["c"]),
-                    solver=str(model_training_params["solver"]),
-                    penalty=str(model_training_params["penalty"]),
-                    max_iter=int(model_training_params["max_iter"]),
+                    target=str(model_training_params.get("target", "sentiment")),
+                    c=float(model_training_params.get("c", 1.0)),
+                    solver=str(model_training_params.get("solver", "liblinear")),
+                    penalty=str(model_training_params.get("penalty", "l2")),
+                    max_iter=int(model_training_params.get("max_iter", 1000)),
                 )
             else:
-                self.model_training_config: ModelTrainingConfig = model_training_config
+                self.model_training_config = model_training_config
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -115,9 +116,7 @@ class ModelTraining:
         try:
             logging.info("Starting model training...")
 
-            processed_train_filepath: str = (
-                self.model_training_config.processed_train_filepath
-            )
+            processed_train_filepath: str = self.model_training_config.processed_train_filepath
             logging.info("Fetching processed training data...")
 
             processed_train_df: pd.DataFrame = read_csv_file(processed_train_filepath)
@@ -175,3 +174,5 @@ def main() -> ModelTrainingArtifacts:
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["ModelTraining", "main"]

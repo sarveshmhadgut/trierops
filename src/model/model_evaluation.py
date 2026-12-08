@@ -1,34 +1,34 @@
 import os
 import sys
-import mlflow
+
 import dagshub
+import mlflow
 import pandas as pd
-from numpy import ndarray
 from dotenv import load_dotenv
-from src.logger import logging
-from typing import Dict, Tuple
-from src.exception import MyException
 
 # from contextlib import redirect_stdout
 from mlflow.models import infer_signature
+from numpy import ndarray
 from sklearn.linear_model import LogisticRegression
-from src.entity.config_entity import ModelEvaluationConfig
-from src.entity.artifact_entity import ModelEvaluationArtifacts
-from src.constants import DAGSHUB_URI, DAGSHUB_REPO, DAGSHUB_USERNAME, DAGSHUB_TOKEN
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    log_loss,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 
+from src.constants import DAGSHUB_REPO, DAGSHUB_TOKEN, DAGSHUB_URI, DAGSHUB_USERNAME
+from src.entity.artifact_entity import ModelEvaluationArtifacts
+from src.entity.config_entity import ModelEvaluationConfig
+from src.exception import MyException
+from src.logger import logging
 from src.utils.main_utils import (
     load_object,
     read_csv_file,
     read_yaml_file,
     save_as_json,
-)
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    log_loss,
-    roc_auc_score,
 )
 
 load_dotenv()
@@ -47,10 +47,10 @@ class ModelEvaluation:
         - Save local reports (metrics, model info).
     """
 
-    def __init__(self, model_evaluation_config: ModelEvaluationConfig = None) -> None:
+    def __init__(self, model_evaluation_config: ModelEvaluationConfig | None = None) -> None:
         """
         Initializes the ModelEvaluation class by setting configuration parameters.
-        Reads model training parameters from 'params.yaml' if no configuration is provided.
+        Reads model training parameters from 'config/params.yml' if no configuration is provided.
 
         Args:
             model_evaluation_config (ModelEvaluationConfig, optional): Configuration object.
@@ -60,18 +60,14 @@ class ModelEvaluation:
         """
         try:
             if model_evaluation_config is None:
-                params: dict = read_yaml_file(filepath="params.yaml")
+                params: dict = read_yaml_file(filepath="config/params.yml")
                 model_training_params: dict = params.get("model_training", {})
 
-                self.model_evaluation_config: ModelEvaluationConfig = (
-                    ModelEvaluationConfig(
-                        target=str(model_training_params["target"]),
-                    )
+                self.model_evaluation_config: ModelEvaluationConfig = ModelEvaluationConfig(
+                    target=str(model_training_params.get("target", "sentiment")),
                 )
             else:
-                self.model_evaluation_config: ModelEvaluationConfig = (
-                    model_evaluation_config
-                )
+                self.model_evaluation_config = model_evaluation_config
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -122,7 +118,7 @@ class ModelEvaluation:
 
     def _evaluate_model(
         self, model: LogisticRegression, X_test: pd.DataFrame, y_test: pd.Series
-    ) -> Dict:
+    ) -> dict:
         """
         Calculates performance metrics for the model.
 
@@ -132,7 +128,7 @@ class ModelEvaluation:
             y_test (pd.Series): True labels for the test set.
 
         Returns:
-            Dict[str, float]: Dictionary of calculated metrics.
+            dict[str, float]: Dictionary of calculated metrics.
 
         Raises:
             MyException: If evaluation fails.
@@ -154,13 +150,13 @@ class ModelEvaluation:
         except Exception as e:
             raise MyException(e, sys) from e
 
-    def run_mlflow_experiment(self) -> Tuple[str, str]:
+    def run_mlflow_experiment(self) -> tuple[str, str]:
         """
         Runs the core MLflow experiment logic: loads model/data, evaluates,
         logs parameters, metrics, model, and saves local reports.
 
         Returns:
-            Tuple[str, str]: A tuple containing the metrics_filepath and model_info_filepath.
+            tuple[str, str]: A tuple containing the metrics_filepath and model_info_filepath.
 
         Raises:
             MyException: If the MLflow experiment run fails.
@@ -171,21 +167,15 @@ class ModelEvaluation:
                 model_filepath: str = self.model_evaluation_config.model_filepath
                 model: LogisticRegression = load_object(filepath=model_filepath)
 
-                processed_test_filepath: str = (
-                    self.model_evaluation_config.processed_test_filepath
-                )
+                processed_test_filepath: str = self.model_evaluation_config.processed_test_filepath
                 logging.info("Fetching processed test data...")
-                processed_test_data: pd.DataFrame = read_csv_file(
-                    filepath=processed_test_filepath
-                )
+                processed_test_data: pd.DataFrame = read_csv_file(filepath=processed_test_filepath)
 
                 target: str = self.model_evaluation_config.target
                 X_test: pd.DataFrame = processed_test_data.drop(columns=[target])
                 y_test: pd.Series = processed_test_data[target].values
 
-                metrics: dict = self._evaluate_model(
-                    model=model, X_test=X_test, y_test=y_test
-                )
+                metrics: dict = self._evaluate_model(model=model, X_test=X_test, y_test=y_test)
 
                 logging.info("Logging metrics...")
                 mlflow.log_metrics(metrics=metrics)
@@ -218,9 +208,7 @@ class ModelEvaluation:
                 save_as_json(data=metrics, filepath=metrics_filepath, indent=4)
 
                 logging.info("Saving model info...")
-                model_info_filepath: str = (
-                    self.model_evaluation_config.model_info_filepath
-                )
+                model_info_filepath: str = self.model_evaluation_config.model_info_filepath
                 save_as_json(data=model_info, filepath=model_info_filepath, indent=4)
 
                 logging.info("Logging artifacts...")
@@ -244,10 +232,10 @@ class ModelEvaluation:
         """
         try:
             logging.info("Starting model evaluation...")
-            dagshub_uri: str = os.getenv(DAGSHUB_URI)
-            dagshub_repo: str = os.getenv(DAGSHUB_REPO)
-            dagshub_username: str = os.getenv(DAGSHUB_USERNAME)
-            dagshub_token: str = os.getenv(DAGSHUB_TOKEN)
+            dagshub_uri: str = os.getenv(DAGSHUB_URI) or ""
+            dagshub_repo: str = os.getenv(DAGSHUB_REPO) or ""
+            dagshub_username: str = os.getenv(DAGSHUB_USERNAME) or ""
+            dagshub_token: str = os.getenv(DAGSHUB_TOKEN) or ""
 
             logging.info("Configuring experiment...")
             self.setup_experiment(
@@ -260,28 +248,26 @@ class ModelEvaluation:
             logging.info("Running MLFlow run...")
             metrics_filepath, model_info_filepath = self.run_mlflow_experiment()
 
-            model_evaluation_artifacts: ModelEvaluationArtifacts = (
-                ModelEvaluationArtifacts(
-                    metrics_filepath=metrics_filepath,
-                    model_info_filepath=model_info_filepath,
-                )
+            model_evaluation_artifacts: ModelEvaluationArtifacts = ModelEvaluationArtifacts(
+                metrics_filepath=metrics_filepath,
+                model_info_filepath=model_info_filepath,
             )
 
             logging.info(
-                f"Metrics filepath: {model_evaluation_artifacts.metrics_filepath}, Model info filepath: {model_evaluation_artifacts.model_info_filepath}"
+                "Metrics filepath: %s, Model info filepath: %s",
+                model_evaluation_artifacts.metrics_filepath,
+                model_evaluation_artifacts.model_info_filepath,
             )
 
             logging.info("Model Evaluation complete.")
             return model_evaluation_artifacts
 
         except Exception as e:
-            logging.error(
-                f"Error during ModelEvaluation initiation: {e}", exc_info=True
-            )
+            logging.error(f"Error during ModelEvaluation initiation: {e}", exc_info=True)
             raise MyException(e, sys) from e
 
 
-def main():
+def main() -> ModelEvaluationArtifacts:
     """
     Entry point for running data ingestion as a standalone script.
 
@@ -305,3 +291,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["ModelEvaluation", "main"]

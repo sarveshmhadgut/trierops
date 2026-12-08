@@ -41,7 +41,8 @@
                                 "value": 80
                             }
                         ]
-                    }
+                    },
+                    "unit": "short"
                 },
                 "overrides": [ ]
             },
@@ -102,7 +103,8 @@
                                 "value": 80
                             }
                         ]
-                    }
+                    },
+                    "unit": "short"
                 },
                 "overrides": [ ]
             },
@@ -157,11 +159,16 @@
                                 "value": 0
                             },
                             {
+                                "color": "yellow",
+                                "value": 536870912
+                            },
+                            {
                                 "color": "red",
-                                "value": 80
+                                "value": 943718400
                             }
                         ]
-                    }
+                    },
+                    "unit": "bytes"
                 },
                 "overrides": [ ]
             },
@@ -280,7 +287,8 @@
                                 "value": 80
                             }
                         ]
-                    }
+                    },
+                    "unit": "reqps"
                 },
                 "overrides": [ ]
             },
@@ -950,8 +958,7 @@
     "refresh": "auto",
     "schemaVersion": 42,
     "tags": [
-        "doxa",
-        "mlops"
+        "trierops"
     ],
     "templating": {
         "list": [
@@ -975,7 +982,7 @@
     },
     "timepicker": { },
     "timezone": "",
-    "title": "Doxa App Dashboard (complete)",
-    "uid": "doxa-app-dashboard-complete",
+    "title": "TrierOps / Doxa App Dashboard (complete)",
+    "uid": "trierops-app-dashboard-complete",
     "version": 7
 }

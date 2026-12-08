@@ -1,7 +1,7 @@
 {
     "info": {
-        "name": "Doxa Performance Collection (updated)",
-        "description": "Postman collection to run lightweight performance checks against the Doxa app. Contains GET / (home) and POST /predict requests with assertions and simple timing/metrics recorded into environment variables so you can run with Collection Runner or Newman.",
+        "name": "TrierOps (Doxa) Performance Collection",
+        "description": "Postman collection to run lightweight performance checks against the Doxa app (powered by TrierOps). Contains GET / (home) and POST /predict requests with assertions and simple timing/metrics recorded into environment variables so you can run with Collection Runner or Newman.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "version": {
             "major": 1,

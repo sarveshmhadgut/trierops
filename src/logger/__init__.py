@@ -1,9 +1,14 @@
-import os
+"""
+TrierOps centralized console and rotating file logger configuration.
+"""
+
 import logging
+import os
+from datetime import datetime
+from logging.handlers import RotatingFileHandler
+
 import colorlog
 from from_root import from_root
-from src.utils.main_utils import get_current_timestamp
-from logging.handlers import RotatingFileHandler
 
 
 def fallback_from_root() -> str:
@@ -14,7 +19,7 @@ def fallback_from_root() -> str:
 # from_root: Callable[[], str] = fallback_from_root
 
 LOGS_DIR: str = "logs"
-LOG_FILE_FORMAT: str = f"{get_current_timestamp()}.log"
+LOG_FILE_FORMAT: str = f"{datetime.now().strftime('%d-%b-%y_%H-%M-%S')}.log"
 
 maxBytes: int = 5 * 1024 * 1024  # 5 MB
 backupCount: int = 4
@@ -73,3 +78,11 @@ def config_logger() -> None:
 
 
 config_logger()
+
+
+def shutdown_logging() -> None:
+    """Flush and close all logging handlers."""
+    logging.shutdown()
+
+
+__all__: list[str] = ["config_logger", "fallback_from_root", "shutdown_logging"]

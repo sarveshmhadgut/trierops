@@ -1,10 +1,11 @@
 data_ingestion:
-  s3_dataset: "imdb.csv"
+  s3_dataset: "sample.csv"
+  s3_csv_filename: "imdb.csv"
   test_size: 0.2
   random_state: 42
 
 data_preprocessing:
-  features: [ "review" ]
+  features: ["review"]
   target: "sentiment"
 
 feature_engineering:
@@ -17,3 +18,6 @@ model_training:
   solver: "liblinear"
   penalty: "l1"
   max_iter: 10000
+
+model_registration:
+  registered_model_name: "trierops_classifier"

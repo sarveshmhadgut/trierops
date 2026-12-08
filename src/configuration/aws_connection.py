@@ -1,7 +1,9 @@
 import sys
+from io import StringIO
+
 import boto3
 import pandas as pd
-from io import StringIO
+
 from src.exception import MyException
 
 
@@ -65,3 +67,6 @@ class S3Operations:
 
         except Exception as e:
             raise MyException(e, sys) from e
+
+
+__all__ = ["S3Operations"]

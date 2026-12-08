@@ -1,17 +1,18 @@
 import sys
+
 import pandas as pd
 from numpy import ndarray
-from src.logger import logging
-from src.exception import MyException
-from typing import Optional, Tuple, List
 from sklearn.feature_extraction.text import TfidfVectorizer
-from src.entity.config_entity import FeatureEngineeringConfig
+
 from src.entity.artifact_entity import FeatureEngineeringArtifacts
+from src.entity.config_entity import FeatureEngineeringConfig
+from src.exception import MyException
+from src.logger import logging
 from src.utils.main_utils import (
-    save_object,
-    save_df_as_csv,
-    read_yaml_file,
     read_csv_file,
+    read_yaml_file,
+    save_df_as_csv,
+    save_object,
 )
 
 
@@ -20,7 +21,7 @@ class FeatureEngineering:
     Handles feature engineering / vectorization for the sentiment analysis project.
 
     Responsibilities:
-        - Load feature engineering configuration (feature, target, max_features) from params.yaml if not provided.
+        - Load feature engineering config from config/params.yml if not provided.
         - Apply TF-IDF vectorization to the configured text feature.
         - Persist processed train/test datasets and the fitted vectorizer.
         - Return artifact metadata with filepaths for downstream stages.
@@ -28,34 +29,32 @@ class FeatureEngineering:
 
     def __init__(
         self,
-        feature_engineering_config: Optional[FeatureEngineeringConfig] = None,
+        feature_engineering_config: FeatureEngineeringConfig | None = None,
     ) -> None:
         """
         Initialize FeatureEngineering with configuration.
 
         Args:
-            feature_engineering_config (Optional[FeatureEngineeringConfig]):
+            feature_engineering_config (FeatureEngineeringConfig | None):
                 Optional pre-built configuration. If None, configuration is
-                loaded from params.yaml under 'feature_engineering' and
+                loaded from config/params.yml under 'feature_engineering' and
                 'data_preprocessing' (for target).
         """
         try:
             if feature_engineering_config is None:
-                params: dict = read_yaml_file(filepath="params.yaml")
+                params: dict = read_yaml_file(filepath="config/params.yml")
                 data_preprocessing_params: dict = params.get("data_preprocessing", {})
                 feature_engineering_params: dict = params.get("feature_engineering", {})
 
                 self.feature_engineering_config: FeatureEngineeringConfig = (
                     FeatureEngineeringConfig(
-                        max_features=int(feature_engineering_params["max_features"]),
-                        feature=str(feature_engineering_params["feature"]),
-                        target=str(data_preprocessing_params["target"]),
+                        max_features=int(feature_engineering_params.get("max_features", 5000)),
+                        feature=str(feature_engineering_params.get("feature", "review")),
+                        target=str(data_preprocessing_params.get("target", "sentiment")),
                     )
                 )
             else:
-                self.feature_engineering_config: FeatureEngineeringConfig = (
-                    feature_engineering_config
-                )
+                self.feature_engineering_config = feature_engineering_config
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -67,7 +66,7 @@ class FeatureEngineering:
         feature: str,
         target: str,
         max_features: int,
-    ) -> Tuple[pd.DataFrame, pd.DataFrame, TfidfVectorizer]:
+    ) -> tuple[pd.DataFrame, pd.DataFrame, TfidfVectorizer]:
         """
         Apply TF-IDF vectorization to the specified feature column.
 
@@ -79,7 +78,7 @@ class FeatureEngineering:
             max_features (int): Maximum vocabulary size for the TF-IDF vectorizer.
 
         Returns:
-            Tuple[pd.DataFrame, pd.DataFrame, TfidfVectorizer]:
+            tuple[pd.DataFrame, pd.DataFrame, TfidfVectorizer]:
                 - Processed training DataFrame (features + target)
                 - Processed testing DataFrame (features + target)
                 - Fitted TfidfVectorizer instance
@@ -91,7 +90,7 @@ class FeatureEngineering:
             interim_X_train = train_df[feature].values
             interim_y_train: ndarray = train_df[target].values
 
-            interim_X_test: List[str] = test_df[feature].values
+            interim_X_test: list[str] = test_df[feature].values
             interim_y_test: ndarray = test_df[target].values
 
             vectorizer: TfidfVectorizer = TfidfVectorizer(max_features=max_features)
@@ -100,9 +99,7 @@ class FeatureEngineering:
 
             processed_X_test = vectorizer.transform(interim_X_test)
 
-            feature_names: List[str] = [
-                f"feature_{i}" for i in range(processed_X_train.shape[1])
-            ]
+            feature_names: list[str] = [f"feature_{i}" for i in range(processed_X_train.shape[1])]
 
             processed_train_df: pd.DataFrame = pd.DataFrame(
                 processed_X_train.toarray(),
@@ -140,20 +137,12 @@ class FeatureEngineering:
         try:
             logging.info("Starting Feature Engineering...")
 
-            interim_train_filepath: str = (
-                self.feature_engineering_config.interim_train_filepath
-            )
-            interim_test_filepath: str = (
-                self.feature_engineering_config.interim_test_filepath
-            )
+            interim_train_filepath: str = self.feature_engineering_config.interim_train_filepath
+            interim_test_filepath: str = self.feature_engineering_config.interim_test_filepath
 
             logging.info("Fetching interim training & testing data...")
-            interim_train_df: pd.DataFrame = read_csv_file(
-                filepath=interim_train_filepath
-            )
-            interim_test_df: pd.DataFrame = read_csv_file(
-                filepath=interim_test_filepath
-            )
+            interim_train_df: pd.DataFrame = read_csv_file(filepath=interim_train_filepath)
+            interim_test_df: pd.DataFrame = read_csv_file(filepath=interim_test_filepath)
 
             logging.info("Applying TF-IDF transformation...")
             processed_train_df, processed_test_df, vectorizer = self._apply_tfidf(
@@ -164,12 +153,8 @@ class FeatureEngineering:
                 max_features=self.feature_engineering_config.max_features,
             )
 
-            processed_train_filepath: str = (
-                self.feature_engineering_config.processed_train_filepath
-            )
-            processed_test_filepath: str = (
-                self.feature_engineering_config.processed_test_filepath
-            )
+            processed_train_filepath: str = self.feature_engineering_config.processed_train_filepath
+            processed_test_filepath: str = self.feature_engineering_config.processed_test_filepath
 
             save_df_as_csv(
                 df=processed_train_df,
@@ -184,9 +169,7 @@ class FeatureEngineering:
             )
 
             logging.info("Dumping TF-IDF vectorizer...")
-            vectorizer_filepath: str = (
-                self.feature_engineering_config.vectorizer_filepath
-            )
+            vectorizer_filepath: str = self.feature_engineering_config.vectorizer_filepath
             save_object(obj=vectorizer, filepath=vectorizer_filepath)
 
             feature_engineering_artifacts: FeatureEngineeringArtifacts = (
@@ -198,7 +181,11 @@ class FeatureEngineering:
             )
 
             logging.info(
-                f"Processed train filepath: {feature_engineering_artifacts.processed_train_filepath}, Processed test filepath: {feature_engineering_artifacts.processed_test_filepath}, Vectorizer filepath: {feature_engineering_artifacts.vectorizer_filepath}"
+                "Processed train filepath: %s, Processed test filepath: %s, "
+                "Vectorizer filepath: %s",
+                feature_engineering_artifacts.processed_train_filepath,
+                feature_engineering_artifacts.processed_test_filepath,
+                feature_engineering_artifacts.vectorizer_filepath,
             )
             logging.info("Feature Engineering complete.")
             return feature_engineering_artifacts
@@ -231,3 +218,5 @@ def main() -> FeatureEngineeringArtifacts:
 
 if __name__ == "__main__":
     main()
+
+__all__ = ["FeatureEngineering", "main"]

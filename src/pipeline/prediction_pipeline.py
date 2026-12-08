@@ -1,21 +1,23 @@
 import os
-import io
 import sys
-import mlflow
+import threading
+from typing import Any
+
 import dagshub
+import mlflow
 import pandas as pd
-from numpy import ndarray
-from typing import List, Any
 from dotenv import load_dotenv
-from src.logger import logging
-from src.exception import MyException
-from contextlib import redirect_stdout
-from src.utils.main_utils import load_object
-from mlflow.tracking.client import MlflowClient
 from mlflow.entities.model_registry import ModelVersion
+from mlflow.exceptions import MlflowException
+from mlflow.tracking.client import MlflowClient
+from numpy import ndarray
+
+from src.constants import DAGSHUB_REPO, DAGSHUB_TOKEN, DAGSHUB_URI, DAGSHUB_USERNAME
 from src.data.data_preprocessing import DataPreprocessing
 from src.entity.config_entity import PredictionPipelineConfig
-from src.constants import DAGSHUB_URI, DAGSHUB_REPO, DAGSHUB_USERNAME, DAGSHUB_TOKEN
+from src.exception import MyException
+from src.logger import logging
+from src.utils.main_utils import load_object
 
 load_dotenv()
 terminal_width: int = os.get_terminal_size().columns if os.isatty(1) else 80
@@ -45,18 +47,17 @@ class PredictionPipeline:
             MyException: If initialization fails.
         """
         try:
+            self._init_lock = threading.Lock()
             self._dagshub_connected = False
-            self._vectorizer = None
-            self._model = None
+            self._vectorizer: Any = None
+            self._model: Any = None
 
             if prediction_pipeline_config is None:
                 self.prediction_pipeline_config: PredictionPipelineConfig = (
                     PredictionPipelineConfig()
                 )
             else:
-                self.prediction_pipeline_config: PredictionPipelineConfig = (
-                    prediction_pipeline_config
-                )
+                self.prediction_pipeline_config = prediction_pipeline_config
 
             self.data_preprocessing: DataPreprocessing = DataPreprocessing()
 
@@ -83,36 +84,31 @@ class PredictionPipeline:
             MyException: If connection fails.
         """
         try:
-            if self._dagshub_connected:
-                return
+            with self._init_lock:
+                if self._dagshub_connected:
+                    return
 
-            logging.getLogger().setLevel(logging.WARNING)
-
-            if not dagshub_username:
-                raise EnvironmentError("DAGSHUB_USERNAME is missing!")
-            if not dagshub_token:
-                raise EnvironmentError("DAGSHUB_TOKEN is missing!")
-            else:
+                if not dagshub_username:
+                    raise OSError("DAGSHUB_USERNAME is missing!")
+                if not dagshub_token:
+                    raise OSError("DAGSHUB_TOKEN is missing!")
                 dagshub_token = dagshub_token.strip()
                 dagshub.auth.add_app_token(dagshub_token)
 
-            mlflow.set_tracking_uri(dagshub_uri)
-            os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_username
-            os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
-            os.environ["DAGSHUB_TOKEN"] = dagshub_token
+                mlflow.set_tracking_uri(dagshub_uri)
+                os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_username
+                os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
+                os.environ["DAGSHUB_TOKEN"] = dagshub_token
 
-            with redirect_stdout(io.StringIO()):
                 dagshub.init(
                     repo_name=dagshub_repo,
                     repo_owner=dagshub_username,
                     mlflow=True,
                 )
-            self._dagshub_connected = True
+                self._dagshub_connected = True
 
         except Exception as e:
             raise MyException(e, sys) from e
-        finally:
-            logging.getLogger().setLevel(logging.INFO)
 
     def _get_latest_model_version(self, model_name: str):
         """
@@ -131,32 +127,32 @@ class PredictionPipeline:
         try:
             client: MlflowClient = mlflow.MlflowClient()
 
-            stage_env = os.getenv("MLFLOW_STAGE")
-            stage_priority: List[str] = (
-                [stage_env] if stage_env else ["Production", "Staging"]
-            )
+            alias_name = os.getenv("MLFLOW_ALIAS") or "champion"
+            try:
+                return client.get_model_version_by_alias(model_name, alias_name)
+            except MlflowException:
+                pass
+
+            stage_env = os.getenv("MLFLOW_STAGE") or ""
+            stage_priority: list[str] = [stage_env] if stage_env else ["Production", "Staging"]
 
             for stage in stage_priority:
-                versions: List[ModelVersion] = client.search_model_versions(
+                versions: list[ModelVersion] = client.search_model_versions(
                     f"name='{model_name}' and tags.stage='{stage}'"
                 )
 
                 if versions:
-                    sorted_versions: List[ModelVersion] = sorted(
+                    sorted_versions: list[ModelVersion] = sorted(
                         versions, key=lambda v: int(v.version), reverse=True
                     )
                     return sorted_versions[0]
 
-            versions: ModelVersion = client.search_model_versions(
-                f"name='{model_name}'"
-            )
+            versions = client.search_model_versions(f"name='{model_name}'")
 
             if not versions:
                 return None
 
-            sorted_versions: List[ModelVersion] = sorted(
-                versions, key=lambda v: int(v.version), reverse=True
-            )
+            sorted_versions = sorted(versions, key=lambda v: int(v.version), reverse=True)
             return sorted_versions[0]
 
         except Exception as e:
@@ -176,11 +172,12 @@ class PredictionPipeline:
             MyException: If vectorizer loading fails.
         """
         try:
-            if self._vectorizer is not None:
-                return self._vectorizer
+            with self._init_lock:
+                if self._vectorizer is not None:
+                    return self._vectorizer
 
-            self._vectorizer: Any = load_object(filepath=vectorizer_filepath)
-            return self._vectorizer
+                self._vectorizer = load_object(filepath=vectorizer_filepath)
+                return self._vectorizer
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -199,19 +196,18 @@ class PredictionPipeline:
             MyException: If model loading fails.
         """
         try:
-            if self._model is not None:
+            with self._init_lock:
+                if self._model is not None:
+                    return self._model
+
+                version_info: ModelVersion = self._get_latest_model_version(model_name=model_name)
+
+                if version_info is None:
+                    raise Exception("Model not found")
+
+                model_uri: str = f"runs:/{version_info.run_id}/model"
+                self._model = mlflow.pyfunc.load_model(model_uri)
                 return self._model
-
-            version_info: ModelVersion = self._get_latest_model_version(
-                model_name=model_name
-            )
-
-            if version_info is None:
-                raise Exception("Model not found")
-
-            model_uri: str = f"runs:/{version_info.run_id}/model"
-            self._model: Any = mlflow.pyfunc.load_model(model_uri)
-            return self._model
 
         except Exception as e:
             raise MyException(e, sys) from e
@@ -227,10 +223,10 @@ class PredictionPipeline:
             MyException: If preheating fails.
         """
         try:
-            dagshub_uri: str = os.getenv(DAGSHUB_URI)
-            dagshub_repo: str = os.getenv(DAGSHUB_REPO)
-            dagshub_username: str = os.getenv(DAGSHUB_USERNAME)
-            dagshub_token: str = os.getenv(DAGSHUB_TOKEN)
+            dagshub_uri: str = os.getenv(DAGSHUB_URI) or ""
+            dagshub_repo: str = os.getenv(DAGSHUB_REPO) or ""
+            dagshub_username: str = os.getenv(DAGSHUB_USERNAME) or ""
+            dagshub_token: str = os.getenv(DAGSHUB_TOKEN) or ""
 
             self._connect_dagshub(
                 dagshub_uri=dagshub_uri,
@@ -240,9 +236,7 @@ class PredictionPipeline:
             )
 
             vectorizer_filepath = self.prediction_pipeline_config.vectorizer_filepath
-            vectorizer: Any = self._load_vectorizer(
-                vectorizer_filepath=vectorizer_filepath
-            )
+            vectorizer: Any = self._load_vectorizer(vectorizer_filepath=vectorizer_filepath)
 
             model_name = self.prediction_pipeline_config.model_name
             model: Any = self._load_model(model_name=model_name)
@@ -277,10 +271,10 @@ class PredictionPipeline:
             logging.info("Prediction Pipeline")
 
             logging.info("Connecting dagshub...")
-            dagshub_uri: str = os.getenv(DAGSHUB_URI)
-            dagshub_repo: str = os.getenv(DAGSHUB_REPO)
-            dagshub_username: str = os.getenv(DAGSHUB_USERNAME)
-            dagshub_token: str = os.getenv(DAGSHUB_TOKEN)
+            dagshub_uri: str = os.getenv(DAGSHUB_URI) or ""
+            dagshub_repo: str = os.getenv(DAGSHUB_REPO) or ""
+            dagshub_username: str = os.getenv(DAGSHUB_USERNAME) or ""
+            dagshub_token: str = os.getenv(DAGSHUB_TOKEN) or ""
 
             self._connect_dagshub(
                 dagshub_uri=dagshub_uri,
@@ -291,9 +285,7 @@ class PredictionPipeline:
 
             logging.info("Fetching vectorizer...")
             vectorizer_filepath = self.prediction_pipeline_config.vectorizer_filepath
-            vectorizer: Any = self._load_vectorizer(
-                vectorizer_filepath=vectorizer_filepath
-            )
+            vectorizer: Any = self._load_vectorizer(vectorizer_filepath=vectorizer_filepath)
 
             logging.info("Fetching model...")
             model_name = self.prediction_pipeline_config.model_name
@@ -322,3 +314,6 @@ class PredictionPipeline:
             logging.info("Prediction pipeline failed!")
 
             raise MyException(e, sys) from e
+
+
+__all__ = ["PredictionPipeline"]

@@ -23,11 +23,11 @@ coverage.xml
 dvc.lock
 dvc.yaml
 data/
-reports/
+files/reports/
 notebooks/
 tests/
 logs/
-models/model.pkl
+files/models/model.pkl
 src/model/
 src/features/
 src/configuration/
@@ -37,4 +37,7 @@ src/data/data_ingestion.py
 .github/
 .idea/
 .env
+.env.*
+*.pem
+*.key
 Dockerfile

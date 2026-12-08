@@ -1,9 +1,13 @@
-import sys
-import logging
+"""
+TrierOps custom exception formatting with file and line traceback details.
+"""
+
 from typing import Any
 
+from src.logger import logging
 
-def error_message_details(error: Exception, error_details: Any) -> str:
+
+def error_message_details(error: Exception | str, error_details: Any) -> str:
     """
     Formats a detailed error message including the file name, line number, and error description.
 
@@ -19,18 +23,19 @@ def error_message_details(error: Exception, error_details: Any) -> str:
     """
     # Extract traceback information
     _, _, exec_tb = error_details.exc_info()
-    
+
     # Check if traceback is available
     if exec_tb is not None:
         file_name: str = exec_tb.tb_frame.f_code.co_filename
         line_number: int = exec_tb.tb_lineno
         error_message: str = (
-            f"Error occurred in python script: [{file_name}] at line number [{line_number}: {str(error)}]"
+            f"Error occurred in python script: [{file_name}] "
+            f"at line number [{line_number}: {str(error)}]"
         )
     else:
         # Fallback when no traceback is available
-        error_message: str = f"Error occurred: {str(error)}"
-    
+        error_message = f"Error occurred: {str(error)}"
+
     logging.error(error_message)
     return error_message
 
@@ -46,7 +51,7 @@ class MyException(Exception):
         error_message (str): The formatted error message.
     """
 
-    def __init__(self, error_message: str, error_details: Any) -> None:
+    def __init__(self, error_message: Exception | str, error_details: Any) -> None:
         """
         Initializes the custom exception with formatted error details.
 
@@ -65,3 +70,6 @@ class MyException(Exception):
             str: The formatted error message.
         """
         return self.error_message
+
+
+__all__: list[str] = ["MyException", "error_message_details"]

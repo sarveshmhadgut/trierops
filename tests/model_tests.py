@@ -1,26 +1,28 @@
 import os
 import sys
 import unittest
+
 import pandas as pd
-from src.exception import MyException
 from sklearn.metrics import (
     accuracy_score,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
 )
+
 from src.constants import (
-    DAGSHUB_TOKEN,
-    DAGSHUB_USERNAME,
-    DAGSHUB_URI,
     DAGSHUB_REPO,
-    REGISTRATION_MODEL_NAME,
-    MODELS_DIRNAME,
-    VECTORIZER_FILENAME,
+    DAGSHUB_TOKEN,
+    DAGSHUB_URI,
+    DAGSHUB_USERNAME,
     DATA_DIRNAME,
+    MODELS_DIRNAME,
     PROCESSED_DATA_DIRNAME,
     PROCESSED_TEST_FILENAME,
+    REGISTRATION_MODEL_NAME,
+    VECTORIZER_FILENAME,
 )
+from src.exception import MyException
 from src.pipeline.prediction_pipeline import PredictionPipeline
 from src.utils.main_utils import read_csv_file
 
@@ -50,7 +52,7 @@ class TestModel(unittest.TestCase):
             dagshub_repo = os.getenv(DAGSHUB_REPO)
 
             if not dagshub_token:
-                raise EnvironmentError("DAGSHUB_TOKEN environment variable is not set")
+                raise OSError("DAGSHUB_TOKEN environment variable is not set")
 
             cls.prediction_pipeline = PredictionPipeline()
 
@@ -68,9 +70,7 @@ class TestModel(unittest.TestCase):
             )
 
             cls.holdout_data = read_csv_file(
-                os.path.join(
-                    DATA_DIRNAME, PROCESSED_DATA_DIRNAME, PROCESSED_TEST_FILENAME
-                )
+                os.path.join(DATA_DIRNAME, PROCESSED_DATA_DIRNAME, PROCESSED_TEST_FILENAME)
             )
 
         except Exception as e:
@@ -109,9 +109,7 @@ class TestModel(unittest.TestCase):
 
         prediction = self.new_model.predict(input_df)
 
-        self.assertEqual(
-            input_df.shape[1], len(self.vectorizer.get_feature_names_out())
-        )
+        self.assertEqual(input_df.shape[1], len(self.vectorizer.get_feature_names_out()))
 
         self.assertEqual(len(prediction), input_df.shape[0])
         self.assertEqual(len(prediction.shape), 1)
@@ -157,9 +155,7 @@ class TestModel(unittest.TestCase):
         self.assertGreaterEqual(
             recall_new, expected_recall, f"Recall should be >= {expected_recall}"
         )
-        self.assertGreaterEqual(
-            f1_new, expected_f1, f"F1 score should be >= {expected_f1}"
-        )
+        self.assertGreaterEqual(f1_new, expected_f1, f"F1 score should be >= {expected_f1}")
 
 
 if __name__ == "__main__":

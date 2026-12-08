@@ -30,7 +30,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install 3.10
+        run: uv python install 3.11
 
       - name: Sync Dependencies
         run: uv sync --frozen --all-extras --dev
@@ -45,7 +45,7 @@ jobs:
         run: uvx mypy src app --explicit-package-bases --ignore-missing-imports
 
       - name: Run Dependency Vulnerability Scan
-        run: uv export --frozen --no-dev --no-hashes -o /tmp/requirements.txt && uvx pip-audit -r /tmp/requirements.txt
+        run: uv export --frozen --no-dev --no-hashes -o /tmp/requirements.txt && uvx pip-audit -r /tmp/requirements.txt --no-deps --disable-pip
 
       - name: Compile Check
         run: uv run python -m compileall -q src app tests main.py
@@ -92,7 +92,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install 3.10
+        run: uv python install 3.11
 
       - name: Sync Dependencies
         run: uv sync --frozen --all-extras --dev

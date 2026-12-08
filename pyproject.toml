@@ -3,7 +3,7 @@ name = "trierops"
 version = "0.1.0"
 description = "TrierOps: A configurable, end-to-end MLOps classification pipeline and framework, demonstrated on the Doxa sentiment classification app."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "boto3",
     "colorlog",
@@ -12,7 +12,7 @@ dependencies = [
     "fastapi",
     "from-root",
     "jinja2",
-    "mlflow>=3.18.0",
+    "mlflow-skinny>=3.18.0",
     "nltk>=3.10.4",
     "numpy",
     "pandas",
@@ -29,11 +29,12 @@ dependencies = [
 [project.optional-dependencies]
 pipeline = [
     "dvc[s3]",
+    "mlflow>=3.18.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.0",
+    "httpx2",
     "pytest>=8.0.0",
 ]
 
@@ -46,7 +47,7 @@ filterwarnings = [
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 extend-exclude = ["notebooks"]
 

@@ -337,7 +337,7 @@ trierops/
 ├── .dockerignore
 ├── .env.example                    # Environment variable template
 ├── .markdownlint.json              # Markdownlint rule config
-├── .python-version                 # Pinned Python version (3.10)
+├── .python-version                 # Pinned Python version (3.11)
 ├── AGENTS.md                       # Project-local agent conventions and gates
 ├── Dockerfile                      # Non-root FastAPI container with HEALTHCHECK
 ├── Makefile                        # Developer task shortcuts (sync, test, lint, typecheck)
@@ -359,7 +359,7 @@ Clone the repository and sync dependencies with `uv`:
 ```bash
 git clone <your-repo-url>
 cd trierops
-uv python install 3.10
+uv python install 3.11
 uv sync --frozen --all-extras --dev
 ```
 

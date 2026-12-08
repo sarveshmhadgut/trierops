@@ -84,10 +84,13 @@ class ModelTraining:
             X_train: pd.DataFrame = train_df.drop(columns=[target])
             y_train: pd.DataFrame = train_df[target]
 
+            l1_ratio_map = {"l1": 1.0, "l2": 0.0, "elasticnet": 0.5}
+            l1_ratio = l1_ratio_map.get(penalty.lower(), 0.0)
+
             model: LogisticRegression = LogisticRegression(
                 C=c,
                 solver=solver,
-                penalty=penalty,
+                l1_ratio=l1_ratio,
                 max_iter=max_iter,
             )
 

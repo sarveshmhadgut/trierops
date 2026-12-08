@@ -2,7 +2,7 @@
 
 ## Overview
 
-End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), demonstrated on the `Doxa` IMDb sentiment classification app using Python 3.10+, DVC, MLflow/DagsHub, FastAPI, Docker, and AWS (S3, ECR, EKS).
+End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), demonstrated on the `Doxa` IMDb sentiment classification app using Python 3.11+, DVC, MLflow/DagsHub, FastAPI, Docker, and AWS (S3, ECR, EKS).
 
 ## Repository Layout
 
@@ -14,7 +14,7 @@ End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), 
 
 ## Development & Quality Gates
 
-- **Package manager:** `uv` (`uv python install 3.10`, `uv sync --frozen --all-extras --dev`)
+- **Package manager:** `uv` (`uv python install 3.11`, `uv sync --frozen --all-extras --dev`)
 - **Lint & type check:** `uvx ruff format --check .`, `uvx ruff check .`, `uvx mypy src app --explicit-package-bases --ignore-missing-imports`, and `uv run python -m compileall -q src app tests main.py`
 - **Tests:** `./run_tests.sh --no-sync` or `uv run pytest tests/app tests/src` (offline), and `./run_tests.sh --with-model` / `uv run python tests/model_tests.py` (requires DagsHub/DVC artifacts)
 
@@ -22,5 +22,5 @@ End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), 
 
 - Use `src.logger` for logging instead of direct `import logging`.
 - Use `.get(...)` on config dictionaries (`config/params.yml`) rather than raw subscripting.
-- Keep `__all__` at the bottom of `app/` and `src/` modules and use Python 3.10+ native typing (`X | None`, `list[...]`, `dict[...]`).
+- Keep `__all__` at the bottom of `app/` and `src/` modules and use Python 3.11+ native typing (`X | None`, `list[...]`, `dict[...]`).
 - Never read or commit `.env`; reference `.env.example` only.

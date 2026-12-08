@@ -20,7 +20,6 @@ from src.logger import logging
 from src.utils.main_utils import read_yaml_file, save_df_as_csv
 
 load_dotenv()
-pd.set_option("future.no_silent_downcasting", True)
 
 
 class DataIngestion:
@@ -80,7 +79,7 @@ class DataIngestion:
             MyException: If preprocessing fails at any step.
         """
         try:
-            df.drop_duplicates(inplace=True)
+            df = df.drop_duplicates()
 
             if "sentiment" not in df.columns:
                 raise ValueError("Column 'sentiment' not found in input DataFrame.")

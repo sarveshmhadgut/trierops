@@ -20,3 +20,9 @@ model_training:
 
 model_registration:
   registered_model_name: "doxa_classifier"
+
+model_testing:
+  min_accuracy: 0.60
+  min_precision: 0.60
+  min_recall: 0.60
+  min_f1_score: 0.60

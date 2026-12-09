@@ -44,7 +44,7 @@ spec:
             port: 8080
           periodSeconds: 5
           timeoutSeconds: 5
-          failureThreshold: 12
+          failureThreshold: 24
         livenessProbe:
           httpGet:
             path: /healthz

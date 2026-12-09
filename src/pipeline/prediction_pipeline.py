@@ -213,7 +213,7 @@ class PredictionPipeline:
                         raise Exception("Model not found")
 
                     model_uri: str = version_info.source or f"runs:/{version_info.run_id}/model"
-                    timeout_s: int = int(os.getenv("MLFLOW_LOAD_TIMEOUT_SECONDS", "20"))
+                    timeout_s: int = int(os.getenv("MLFLOW_LOAD_TIMEOUT_SECONDS", "60"))
                     from concurrent.futures import ThreadPoolExecutor
 
                     pool = ThreadPoolExecutor(max_workers=1)

@@ -1,29 +1,40 @@
-FROM python:3.11-slim
+FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
-ENV PYTHONUNBUFFERED=1 \
-    NLTK_DATA=/app/nltk_data
-
-RUN apt-get update && apt-get install -y --no-install-recommends tini \
-    && rm -rf /var/lib/apt/lists/*
+ENV NLTK_DATA=/app/nltk_data
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.11 /uv /bin/uv
 
 COPY pyproject.toml uv.lock ./
 
-RUN uv sync --frozen --no-dev --no-install-project --no-cache
+RUN uv sync --frozen --no-dev --no-install-project --no-cache \
+    && /app/.venv/bin/python -m nltk.downloader -d /app/nltk_data stopwords wordnet punkt punkt_tab
 
-ENV PATH="/app/.venv/bin:$PATH"
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    NLTK_DATA=/app/nltk_data \
+    PATH="/app/.venv/bin:$PATH"
+
+RUN apt-get update && apt-get install -y --no-install-recommends tini \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/nltk_data /app/nltk_data
 
 RUN touch .project-root
 
-RUN python -m nltk.downloader -d /app/nltk_data stopwords wordnet punkt punkt_tab
-
 COPY config/params.yml config/params.yml
 COPY src/__init__.py src/
+COPY src/configuration/ src/configuration/
 COPY src/pipeline/ src/pipeline/
 COPY src/data/ src/data/
+COPY src/features/ src/features/
+COPY src/model/ src/model/
 COPY src/entity/ src/entity/
 COPY src/constants/ src/constants/
 COPY src/utils/ src/utils/

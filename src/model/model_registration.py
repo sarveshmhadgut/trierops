@@ -118,7 +118,10 @@ class ModelRegistration:
             MyException: If registration fails.
         """
         try:
-            model_uri: str = f"runs:/{model_info['run_id']}/{model_info['model_path']}"
+            model_uri: str = (
+                model_info.get("model_uri")
+                or f"runs:/{model_info['run_id']}/{model_info['model_path']}"
+            )
 
             registered_model = mlflow.register_model(model_uri=model_uri, name=model_name)
 

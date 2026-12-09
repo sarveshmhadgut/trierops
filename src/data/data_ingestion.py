@@ -5,13 +5,16 @@ import pandas as pd
 from dotenv import load_dotenv
 from sklearn.model_selection import train_test_split
 
-from src.configuration import aws_connection
+from src.configuration import aws_connection, gcp_connection
 from src.constants import (
     AWS_ACCESS_KEY_ID,
     AWS_CSV_FILENAME,
     AWS_REGION,
     AWS_SECRET_ACCESS_KEY,
+    CLOUD_PROVIDER,
     DATASET_BUCKET_NAME,
+    GCP_PROJECT_ID,
+    GCS_CSV_FILENAME,
 )
 from src.entity.artifact_entity import DataIngestionArtifacts
 from src.entity.config_entity import DataIngestionConfig
@@ -149,26 +152,37 @@ class DataIngestion:
             logging.info("Starting Data Ingestion...")
 
             bucket_name: str = os.getenv(key=DATASET_BUCKET_NAME) or ""
-            aws_access_key: str = os.getenv(key=AWS_ACCESS_KEY_ID) or ""
-            aws_secret_key: str = os.getenv(key=AWS_SECRET_ACCESS_KEY) or ""
-            aws_region: str = os.getenv(key=AWS_REGION) or ""
-
             if not bucket_name:
                 raise ValueError("DATASET_BUCKET_NAME is not set in environment.")
-            if not aws_access_key or not aws_secret_key:
-                raise ValueError("AWS credentials are not fully set in environment.")
-            if not aws_region:
-                raise ValueError("AWS_REGION is not set in environment.")
 
-            logging.info("Initializing S3 connection...")
-            s3 = aws_connection.S3Operations(
-                bucket_name=bucket_name,
-                aws_access_key=aws_access_key,
-                aws_secret_key=aws_secret_key,
-                aws_region=aws_region,
-            )
+            cloud_provider: str = (os.getenv(key=CLOUD_PROVIDER) or "aws").strip().lower()
 
-            df = s3.fetch_csv_from_s3(file_key=AWS_CSV_FILENAME)
+            if cloud_provider == "gcp":
+                gcp_project_id: str = os.getenv(key=GCP_PROJECT_ID) or ""
+                logging.info("Initializing GCS connection...")
+                gcs = gcp_connection.GCSOperations(
+                    bucket_name=bucket_name,
+                    project_id=gcp_project_id or None,
+                )
+                df = gcs.fetch_csv_from_gcs(blob_name=GCS_CSV_FILENAME)
+            else:
+                aws_access_key: str = os.getenv(key=AWS_ACCESS_KEY_ID) or ""
+                aws_secret_key: str = os.getenv(key=AWS_SECRET_ACCESS_KEY) or ""
+                aws_region: str = os.getenv(key=AWS_REGION) or ""
+
+                if not aws_access_key or not aws_secret_key:
+                    raise ValueError("AWS credentials are not fully set in environment.")
+                if not aws_region:
+                    raise ValueError("AWS_REGION is not set in environment.")
+
+                logging.info("Initializing S3 connection...")
+                s3 = aws_connection.S3Operations(
+                    bucket_name=bucket_name,
+                    aws_access_key=aws_access_key,
+                    aws_secret_key=aws_secret_key,
+                    aws_region=aws_region,
+                )
+                df = s3.fetch_csv_from_s3(file_key=AWS_CSV_FILENAME)
 
             logging.info("Performing primitive preprocessing...")
             processed_df: pd.DataFrame = self._preprocess_data(df=df)

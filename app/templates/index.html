@@ -20,7 +20,7 @@
         </h1>
 
         {% if error %}
-        <div class="error-banner" role="alert">
+        <div id="error-banner" class="error-banner" role="alert">
             {{ error }}
         </div>
         {% endif %}
@@ -28,7 +28,7 @@
         <form action="/predict" method="POST">
             <div>
                 <label for="text" class="textarea-label">Spill the tea:</label>
-                <textarea id="text" name="text" rows="6" maxlength="10000" placeholder="" required>{{ text or '' }}</textarea>
+                <textarea id="text" name="text" rows="6" maxlength="10000" placeholder="" required{% if error %} aria-invalid="true" aria-describedby="error-banner"{% endif %}>{{ text or '' }}</textarea>
             </div>
 
             <button type="submit">Analyze Sentiment</button>

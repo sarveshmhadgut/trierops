@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import threading
 import time
 import uuid
@@ -22,12 +23,14 @@ from prometheus_client import (
     generate_latest,
 )
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.logger import logging, shutdown_logging
 from src.pipeline.prediction_pipeline import PredictionPipeline
 
 _PROCESS = psutil.Process(os.getpid())
 _PREDICT_SEMAPHORE = threading.BoundedSemaphore(16)
+_is_shutting_down = False
 
 
 @lru_cache(maxsize=1)
@@ -39,11 +42,14 @@ def get_pipeline() -> PredictionPipeline:
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Preheat inference artifacts on startup and flush logs on shutdown."""
+    global _is_shutting_down
+    _is_shutting_down = False
     try:
         await asyncio.to_thread(get_pipeline().preheat)
     except Exception as e:
         logging.warning("Preheat failed: %s", e)
     yield
+    _is_shutting_down = True
     shutdown_logging()
 
 
@@ -56,7 +62,12 @@ async def add_security_headers(
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
     """Attach request ID and defensive HTTP security headers to every response."""
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    raw_request_id = request.headers.get("X-Request-ID", "")
+    request_id = (
+        raw_request_id
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", raw_request_id)
+        else uuid.uuid4().hex[:12]
+    )
     request.state.request_id = request_id
     response = await call_next(request)
     response.headers.setdefault("X-Request-ID", request_id)
@@ -104,8 +115,8 @@ def _submitted_text(request: Request) -> str:
     return str(getattr(request.state, "submitted_text", ""))
 
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exception: HTTPException) -> Response:
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exception: StarletteHTTPException) -> Response:
     ERROR_COUNT.labels(type=type(exception).__name__, endpoint=_route_label(request)).inc()
     if _wants_html(request):
         return templates.TemplateResponse(
@@ -254,6 +265,7 @@ def home(request: Request) -> Response:
     responses={
         422: {"model": ErrorResponse},
         500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
     },
 )
 def predict(request: Request, text: str = Form(..., min_length=1, max_length=10000)) -> Response:
@@ -292,7 +304,7 @@ def predict(request: Request, text: str = Form(..., min_length=1, max_length=100
     summary="Liveness health probe",
     tags=["Observability"],
 )
-def healthz() -> JSONResponse:
+async def healthz() -> JSONResponse:
     return JSONResponse(status_code=200, content={"status": "ok"})
 
 
@@ -303,7 +315,9 @@ def healthz() -> JSONResponse:
     tags=["Observability"],
     responses={503: {"model": HealthResponse}},
 )
-def readyz() -> JSONResponse:
+async def readyz() -> JSONResponse:
+    if _is_shutting_down:
+        return JSONResponse(status_code=503, content={"status": "shutting_down"})
     pipeline = get_pipeline()
     if (
         getattr(pipeline, "_model", None) is not None
@@ -319,7 +333,7 @@ def readyz() -> JSONResponse:
     tags=["Observability"],
     responses={500: {"model": ErrorResponse}},
 )
-def metrics() -> Response:
+async def metrics() -> Response:
     update_system_metrics()
     return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 

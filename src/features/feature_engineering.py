@@ -90,7 +90,7 @@ class FeatureEngineering:
             interim_X_train = train_df[feature].values
             interim_y_train: ndarray = train_df[target].values
 
-            interim_X_test: list[str] = test_df[feature].values
+            interim_X_test: ndarray = test_df[feature].values
             interim_y_test: ndarray = test_df[target].values
 
             vectorizer: TfidfVectorizer = TfidfVectorizer(max_features=max_features)

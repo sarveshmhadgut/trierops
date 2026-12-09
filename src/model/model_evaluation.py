@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 
 import dagshub
 import mlflow
@@ -102,11 +103,25 @@ class ModelEvaluation:
                 dagshub.auth.add_app_token(dagshub_token)
 
             # with redirect_stdout(io.StringIO()):
-            dagshub.init(
-                repo_name=dagshub_repo,
-                repo_owner=dagshub_username,
-                mlflow=True,
-            )
+            max_attempts = 3
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    dagshub.init(
+                        repo_name=dagshub_repo,
+                        repo_owner=dagshub_username,
+                        mlflow=True,
+                    )
+                    break
+                except Exception as exc:
+                    if attempt == max_attempts:
+                        raise
+                    logging.warning(
+                        "dagshub.init attempt %d/%d failed (%s); retrying...",
+                        attempt,
+                        max_attempts,
+                        exc,
+                    )
+                    time.sleep(2**attempt)
 
             mlflow.set_experiment("Model Evaluation")
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), demonstrated on the `Doxa` IMDb sentiment classification app using Python 3.11+, DVC, MLflow/DagsHub, FastAPI, Docker, and AWS (S3, ECR, EKS).
+End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), demonstrated on the `Doxa` IMDb sentiment classification app using Python 3.11+, DVC, MLflow/DagsHub, FastAPI, Docker, and GCP (GCS, Artifact Registry, GKE).
 
 ## Repository Layout
 
@@ -10,7 +10,7 @@ End-to-end, config-driven MLOps classification pipeline/framework (`TrierOps`), 
 - `src/` — `TrierOps` pipeline modules (`constants/`, `configuration/`, `data/`, `entity/`, `exception/`, `features/`, `logger/`, `model/`, `pipeline/`, `utils/`)
 - `tests/` — `tests/app/` & `tests/src/` (`pytest`) and `tests/model_tests.py` (MLflow/DagsHub model validation)
 - `.github/workflows/ci.yml` — Runs `ruff` (format + lint), `mypy`, `pip-audit`, `compileall`, and offline `pytest` on push/PR; DVC pipeline tests run on `workflow_dispatch`
-- `.github/workflows/cd.yml` — Runs full pipeline, Docker ECR build, and EKS deploy on `workflow_dispatch` or `v*` tags
+- `.github/workflows/cd.yml` — Runs full pipeline, Docker Artifact Registry build, and GKE deploy on `workflow_dispatch` or `v*` tags
 
 ## Development & Quality Gates
 

@@ -1,69 +1,75 @@
 stages:
   data_ingestion:
-    cmd: uv run src/data/data_ingestion.py
+    cmd: uv run python -m src.data.data_ingestion
     deps:
     - src/data/data_ingestion.py
     params:
-    - config/params.yml:data_ingestion.s3_dataset
-    - config/params.yml:data_ingestion.test_size
-    - config/params.yml:data_ingestion.random_state
+    - config/params.yml:
+      - data_ingestion.s3_dataset
+      - data_ingestion.gcs_csv_filename
+      - data_ingestion.test_size
+      - data_ingestion.random_state
     outs:
     - data/raw
 
   data_preprocessing:
-    cmd: uv run src/data/data_preprocessing.py
+    cmd: uv run python -m src.data.data_preprocessing
     deps:
     - data/raw
     - src/data/data_preprocessing.py
     params:
-    - config/params.yml:data_preprocessing.features
-    - config/params.yml:data_preprocessing.target
+    - config/params.yml:
+      - data_preprocessing.features
+      - data_preprocessing.target
     outs:
     - data/interim
 
   feature_engineering:
-    cmd: uv run src/features/feature_engineering.py
+    cmd: uv run python -m src.features.feature_engineering
     deps:
     - data/interim
     - src/features/feature_engineering.py
     params:
-    - config/params.yml:data_preprocessing.target
-    - config/params.yml:feature_engineering.max_features
-    - config/params.yml:feature_engineering.feature
+    - config/params.yml:
+      - data_preprocessing.target
+      - feature_engineering.max_features
+      - feature_engineering.feature
     outs:
     - data/processed
     - files/models/vectorizer.pkl
 
   model_training:
-    cmd: uv run src/model/model_training.py
+    cmd: uv run python -m src.model.model_training
     deps:
     - data/processed
     - files/models/vectorizer.pkl
     - src/model/model_training.py
     params:
-    - config/params.yml:model_training.target
-    - config/params.yml:model_training.c
-    - config/params.yml:model_training.solver
-    - config/params.yml:model_training.penalty
-    - config/params.yml:model_training.max_iter
+    - config/params.yml:
+      - model_training.target
+      - model_training.c
+      - model_training.solver
+      - model_training.penalty
+      - model_training.max_iter
     outs:
     - files/models/model.pkl
 
   model_evaluation:
-    cmd: uv run src/model/model_evaluation.py
+    cmd: uv run python -m src.model.model_evaluation
     deps:
     - data/processed
     - files/models/model.pkl
     - src/model/model_evaluation.py
     params:
-    - config/params.yml:model_training.target
+    - config/params.yml:
+      - model_training.target
     metrics:
     - files/reports/metrics.json
     outs:
     - files/reports/model_info.json
 
   model_registration:
-    cmd: uv run src/model/model_registration.py
+    cmd: uv run python -m src.model.model_registration
     deps:
     - files/reports/model_info.json
     - src/model/model_registration.py

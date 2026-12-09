@@ -1,6 +1,7 @@
 data_ingestion:
   s3_dataset: "sample.csv"
   s3_csv_filename: "imdb.csv"
+  gcs_csv_filename: "imbd_dataset.csv"
   test_size: 0.2
   random_state: 42
 
@@ -20,4 +21,4 @@ model_training:
   max_iter: 10000
 
 model_registration:
-  registered_model_name: "trierops_classifier"
+  registered_model_name: "doxa_classifier"

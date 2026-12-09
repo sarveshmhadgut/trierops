@@ -173,7 +173,7 @@ class ModelEvaluation:
 
                 target: str = self.model_evaluation_config.target
                 X_test: pd.DataFrame = processed_test_data.drop(columns=[target])
-                y_test: pd.Series = processed_test_data[target].values
+                y_test: ndarray = processed_test_data[target].values
 
                 metrics: dict = self._evaluate_model(model=model, X_test=X_test, y_test=y_test)
 
@@ -191,7 +191,7 @@ class ModelEvaluation:
                     model_output=model.predict(input_slice),
                 )
 
-                mlflow.sklearn.log_model(
+                logged_model = mlflow.sklearn.log_model(
                     model,
                     "model",
                     signature=signature,
@@ -200,7 +200,8 @@ class ModelEvaluation:
 
                 model_info: dict = {
                     "run_id": run.info.run_id,
-                    "model_path": model_filepath,
+                    "model_path": "model",
+                    "model_uri": logged_model.model_uri,
                 }
 
                 logging.info("Saving metrics...")

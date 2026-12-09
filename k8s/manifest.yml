@@ -1,34 +1,47 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: trierops-app
+  name: doxa
   labels:
-    app: trierops-app
+    app: doxa
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: trierops-app
+      app: doxa
   template:
     metadata:
       labels:
-        app: trierops-app
+        app: doxa
     spec:
       terminationGracePeriodSeconds: 30
       securityContext:
         seccompProfile:
           type: RuntimeDefault
       containers:
-      - name: trierops-app
-        image: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+      - name: doxa
+        image: $AR_REGISTRY/$GCP_PROJECT_ID/$AR_REPOSITORY/$AR_REPOSITORY:$IMAGE_TAG
         securityContext:
           runAsNonRoot: true
+          readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
           capabilities:
             drop:
               - ALL
+        volumeMounts:
+        - name: logs-tmp
+          mountPath: /app/logs
+        - name: tmp
+          mountPath: /tmp
         ports:
         - containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 12
         livenessProbe:
           httpGet:
             path: /healthz
@@ -59,14 +72,19 @@ spec:
         envFrom:
         - secretRef:
             name: app-secrets
+      volumes:
+      - name: logs-tmp
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: trierops-app
+  name: doxa
 spec:
   selector:
-    app: trierops-app
+    app: doxa
   ports:
   - port: 8080
     targetPort: 8080

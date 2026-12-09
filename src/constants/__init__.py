@@ -20,10 +20,21 @@ REPORTS_DIRNAME: str = "files/reports"
 # aws setup
 DVC_BUCKET_NAME: str = "DVC_BUCKET_NAME"
 DATASET_BUCKET_NAME: str = "DATASET_BUCKET_NAME"
+CLOUD_PROVIDER: str = "CLOUD_PROVIDER"
 AWS_ACCESS_KEY_ID: str = "AWS_ACCESS_KEY_ID"
 AWS_SECRET_ACCESS_KEY: str = "AWS_SECRET_ACCESS_KEY"
 AWS_REGION: str = "AWS_DEFAULT_REGION"
 AWS_CSV_FILENAME: str = str(_PARAMS.get("data_ingestion", {}).get("s3_csv_filename", "imdb.csv"))
+
+# gcp setup
+GCP_PROJECT_ID: str = "GCP_PROJECT_ID"
+GCP_REGION: str = "GCP_REGION"
+GCS_CSV_FILENAME: str = str(
+    _PARAMS.get("data_ingestion", {}).get(
+        "gcs_csv_filename",
+        _PARAMS.get("data_ingestion", {}).get("s3_csv_filename", "imdb.csv"),
+    )
+)
 
 # dagshub setup
 DAGSHUB_URI: str = "DAGSHUB_URI"
@@ -64,6 +75,7 @@ __all__: list[str] = [
     "AWS_CSV_FILENAME",
     "AWS_REGION",
     "AWS_SECRET_ACCESS_KEY",
+    "CLOUD_PROVIDER",
     "DAGSHUB_REPO",
     "DAGSHUB_TOKEN",
     "DAGSHUB_URI",
@@ -72,6 +84,9 @@ __all__: list[str] = [
     "DATA_DIRNAME",
     "DATA_INGESTION_DIRNAME",
     "DVC_BUCKET_NAME",
+    "GCP_PROJECT_ID",
+    "GCP_REGION",
+    "GCS_CSV_FILENAME",
     "INTERIM_DATA_DIRNAME",
     "INTERIM_TEST_FILENAME",
     "INTERIM_TRAIN_FILENAME",

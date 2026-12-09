@@ -15,19 +15,24 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     env:
+      CLOUD_PROVIDER: gcp
       DAGSHUB_URI: ${{ secrets.DAGSHUB_URI }}
       DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
       DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
       DAGSHUB_REPO: ${{ secrets.DAGSHUB_REPO }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ secrets.GCP_REGION }}
       DATASET_BUCKET_NAME: ${{ secrets.DATASET_BUCKET_NAME }}
       PYTHONPATH: .
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
@@ -77,50 +82,35 @@ jobs:
           name: vectorizer
           path: files/models
 
-      - name: Configure AWS
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      - name: Login to ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783  # v2
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
 
-      - name: Create ECR Repo
+      - name: Configure Docker for Artifact Registry
         env:
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
         run: |
-          aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" || aws ecr create-repository --repository-name "$ECR_REPOSITORY"
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
-      - name: Build Image
+      - name: Build, Tag, and Push Image
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          AR_REGISTRY: ${{ secrets.GCP_REGION }}-docker.pkg.dev
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          AR_REPOSITORY: ${{ secrets.AR_REPOSITORY }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
-
-      - name: Tag Image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          docker tag "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" "$ECR_REGISTRY/$ECR_REPOSITORY:latest"
-
-      - name: Push Image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:latest"
+          IMAGE_URI="$AR_REGISTRY/$GCP_PROJECT_ID/$AR_REPOSITORY/$AR_REPOSITORY"
+          docker build -t "$IMAGE_URI:$IMAGE_TAG" .
+          docker tag "$IMAGE_URI:$IMAGE_TAG" "$IMAGE_URI:latest"
+          docker push "$IMAGE_URI:$IMAGE_TAG"
+          docker push "$IMAGE_URI:latest"
 
   deploy:
-    name: Deploy to EKS
+    name: Deploy to GKE
     needs: build
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -129,24 +119,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - name: Configure AWS
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      - name: Login to ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783  # v2
-
-      - name: Update kubeconfig
-        env:
-          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
-        run: |
-          aws eks update-kubeconfig \
-              --region "$AWS_DEFAULT_REGION" \
-              --name trierops-app-cluster
+      - name: Get GKE Credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: doxa-cluster
+          location: ${{ secrets.GCP_REGION }}
 
       - name: Update Secrets
         env:
@@ -162,11 +144,11 @@ jobs:
             --from-literal=DAGSHUB_REPO="$DAGSHUB_REPO" \
             --dry-run=client -o yaml | kubectl apply -f -
 
-      - name: EKS Deployment
+      - name: GKE Deployment
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          AR_REGISTRY: ${{ secrets.GCP_REGION }}-docker.pkg.dev
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          AR_REPOSITORY: ${{ secrets.AR_REPOSITORY }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          envsubst '${ECR_REGISTRY} ${ECR_REPOSITORY} ${IMAGE_TAG}' < k8s/manifest.yml | kubectl apply -f -
-          kubectl rollout status deployment/trierops-app --timeout=180s
+          envsubst '${AR_REGISTRY} ${GCP_PROJECT_ID} ${AR_REPOSITORY} ${IMAGE_TAG}' < k8s/manifest.yml | kubectl apply -f -

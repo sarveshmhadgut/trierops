@@ -55,7 +55,7 @@ jobs:
           AWS_ACCESS_KEY_ID: goofy-ahh-aws-key
           AWS_SECRET_ACCESS_KEY: goofy-ahh-aws-secret
           AWS_DEFAULT_REGION: us-east-1
-          DATASET_BUCKET_NAME: mock-trierops-bucket
+          DATASET_BUCKET_NAME: mock-doxa-bucket
           DAGSHUB_URI: https://example.com
           DAGSHUB_USERNAME: test-user
           DAGSHUB_TOKEN: goofy-ahh-dagshub-key

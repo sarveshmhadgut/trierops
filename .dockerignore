@@ -28,10 +28,6 @@ notebooks/
 tests/
 logs/
 files/models/model.pkl
-src/model/
-src/features/
-src/configuration/
-src/data/data_ingestion.py
 .DS_Store
 .vscode/
 .github/

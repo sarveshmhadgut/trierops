@@ -1,6 +1,6 @@
 # TrierOps – Configurable End-to-End MLOps Classification Framework
 
-TrierOps turns experimental classification notebooks into a reproducible, config-driven MLOps framework—demonstrated here on **Doxa**, an IMDb sentiment classification app. Out of the box, the 6-stage DVC pipeline is built for **binary English text classification**, combining MLflow/DagsHub Champion-Challenger governance, Dockerized FastAPI serving, and automated AWS EKS deployment with Prometheus and Grafana monitoring.
+TrierOps turns experimental classification notebooks into a reproducible, config-driven MLOps framework—demonstrated here on **Doxa**, an IMDb sentiment classification app. Out of the box, the 6-stage DVC pipeline is built for **binary English text classification**, combining MLflow/DagsHub Champion-Challenger governance, Dockerized FastAPI serving, and automated **AWS (S3, ECR, EKS)** / **GCP (GCS, Artifact Registry, GKE Autopilot)** deployment with Prometheus and Grafana monitoring.
 
 ---
 
@@ -30,7 +30,7 @@ TrierOps turns experimental classification notebooks into a reproducible, config
 
 Under the hood, TrierOps is a full production MLOps framework rather than a standalone model script:
 
-- **Config-Driven Classification**: Swap the dataset (`data_ingestion.s3_dataset`), feature/target columns (`data_preprocessing`), and model hyperparameters (`model_training`) in `config/params.yml` to adapt the pipeline to new classification tasks.
+- **Config-Driven Classification**: Swap the dataset (`data_ingestion.s3_dataset` / `gcs_csv_filename`), feature/target columns (`data_preprocessing`), and model hyperparameters (`model_training`) in `config/params.yml` to adapt the pipeline to new classification tasks.
 - **Reproducible 6-Stage Pipeline**: DVC versions every dataset split, TF-IDF vectorizer, model binary, and metric report end-to-end.
 - **Champion-Challenger Governance**: Newly trained models register as `challenger` in MLflow/DagsHub and only promote to `champion` after passing automated `>= 80%` quality gates.
 - **Negation-Safe NLP**: Preserves negation tokens (`not`, `no`, `nor`, `n't`) during stopword removal and fits TF-IDF strictly on training splits to prevent data leakage.
@@ -44,7 +44,7 @@ Ad-hoc ML pipelines fail in 5 major production areas:
 
 | Production Failure Mode | Naive ML Script | TrierOps Architecture |
 | :--- | :--- | :--- |
-| **Untracked Data & Drift** | Overwrites CSVs locally; impossible to reproduce a run | **DVC + AWS S3**: Deterministic 6-stage `dvc.yaml` DAG with versioned artifacts |
+| **Untracked Data & Drift** | Overwrites CSVs locally; impossible to reproduce a run | **DVC + AWS S3 / GCS**: Deterministic 6-stage `dvc.yaml` DAG with versioned artifacts |
 | **Experiment Chaos** | Hyperparameters lost in notebooks; no model lineage | **MLflow + DagsHub**: Logs params, 6 metrics, input/output signatures, and `run_id` |
 | **Unchecked Model Deploys** | Copies `.pkl` files straight to prod without validation | **Champion-Challenger Gate**: `tests/model_tests.py` enforces `>= 80%` metrics before promotion |
 | **Train-Serve Skew & Leakage** | Fits vectorizer on full dataset or loses preprocessing state | **Isolated TF-IDF + `dill`**: Fits on train split only; bundles `files/models/vectorizer.pkl` in Docker |
@@ -57,8 +57,8 @@ Ad-hoc ML pipelines fail in 5 major production areas:
 - **End-to-End 6-Stage DVC Pipeline**: Ingestion → preprocessing → feature engineering → training → evaluation → registration.
 - **Experiment Tracking & Model Registry**: MLflow hosted on DagsHub with automated `challenger` → `champion` alias transitions.
 - **Automated Quality Gates**: `unittest` suite validating model signatures and accuracy, precision, recall, and F1 `>= 0.80`.
-- **FastAPI Web Serving**: FastAPI (`app/app.py`) for production Docker/EKS with bounded form validation, uniform JSON `ErrorResponse` envelopes, and Jinja2 UI.
-- **Split CI/CD Workflows**: Fast `ruff`, `mypy`, `pip-audit`, `compileall`, and offline `pytest` checks on every push/PR (`ci.yml`), with gated DVC/model promotion, ECR image builds, and EKS rollouts (`cd.yml`).
+- **FastAPI Web Serving**: FastAPI (`app/app.py`) for production Docker/EKS/GKE with bounded form validation, uniform JSON `ErrorResponse` envelopes, and Jinja2 UI.
+- **Split CI/CD Workflows**: Fast `ruff`, `mypy`, `pip-audit`, `compileall`, and offline `pytest` checks on every push/PR (`ci.yml`), with gated DVC/model promotion, ECR / Artifact Registry image builds, and EKS / GKE rollouts (`cd.yml`).
 - **Real-Time Observability**: Custom Prometheus counters/histograms/gauges on `/metrics` visualized in Grafana.
 
 ---
@@ -67,12 +67,12 @@ Ad-hoc ML pipelines fail in 5 major production areas:
 
 | Component | Technology | Role |
 | :--- | :--- | :--- |
-| **Language & Tooling** | Python 3.10+, `uv`, `ruff` | Reproducible dependency locking, linting, and compile checks |
-| **Pipeline & Storage** | DVC, AWS S3 | Data/artifact versioning and deterministic stage caching |
+| **Language & Tooling** | Python 3.11+, `uv`, `ruff` | Reproducible dependency locking, linting, and compile checks |
+| **Pipeline & Storage** | DVC, AWS S3 / GCS | Data/artifact versioning and deterministic stage caching |
 | **NLP & ML** | NLTK, Scikit-learn | Negation-preserving tokenization, TF-IDF (10k), L1 Logistic Regression |
 | **Experiment Tracking** | MLflow, DagsHub | Metrics, signatures, and Champion-Challenger Model Registry |
 | **Serving API** | FastAPI, Uvicorn | Preheated sentiment inference service + Jinja2 web UI |
-| **Container & Cloud** | Docker, AWS ECR, AWS EKS | Hardened non-root image storage and Kubernetes rolling deploys |
+| **Container & Cloud** | Docker, AWS ECR / Artifact Registry, EKS / GKE Autopilot | Hardened non-root image storage and Kubernetes rolling deploys |
 | **Observability** | Prometheus, Grafana (EC2) | 15s `/metrics` scraping and 12-panel operational dashboards |
 
 ---
@@ -91,7 +91,7 @@ Ad-hoc ML pipelines fail in 5 major production areas:
 }}%%
 graph TB
     subgraph Data_And_Training ["1. Data & Model Pipeline (DVC & MLflow)"]
-        S3[("AWS S3 Bucket<br/>(sample.csv)")]
+        S3[("AWS S3 / GCS Bucket<br/>(sample.csv / imbd_dataset.csv)")]
         DI["Stage 1: Ingestion<br/>(Stratified Split)"]
         DP["Stage 2: Preprocessing<br/>(NLTK, Negation Preservation)"]
         FE["Stage 3: Feature Engineering<br/>(TF-IDF 10k, vectorizer.pkl)"]
@@ -108,12 +108,12 @@ graph TB
         DR["cd.yml: dvc repro + Tests"]
         MP["Promote Model<br/>(challenger -> champion)"]
         DB["Build Docker Image<br/>(Non-root FastAPI + Healthcheck)"]
-        ECR[("AWS ECR<br/>(sha & latest tags)")]
-        EKS["AWS EKS<br/>(kubectl apply k8s/manifest.yml)"]
+        ECR[("AWS ECR / Artifact Registry<br/>(sha & latest tags)")]
+        EKS["AWS EKS / GKE Autopilot<br/>(kubectl apply k8s/manifest.yml)"]
     end
 
     subgraph Serving_And_Ops ["3. Production Serving & Observability"]
-        POD["EKS Pod: FastAPI (:8080)"]
+        POD["K8s Pod: FastAPI (:8080)"]
         SVC["Kubernetes LoadBalancer"]
         CLIENT["End User"]
         PROM["Prometheus (EC2 :9090)"]
@@ -195,8 +195,8 @@ flowchart TD
     GATE -->|"Yes"| PROMOTE["model_promotion.py<br/><i>challenger -> champion</i>"]
     GATE -->|"No"| FAIL([Block Release]):::last
 
-    PROMOTE --> BUILD["Docker Build + ECR Push<br/><i>:sha & :latest</i>"]
-    BUILD --> DEPLOY(["EKS Rolling Deploy"]):::last
+    PROMOTE --> BUILD["Docker Build + ECR/AR Push<br/><i>:sha & :latest</i>"]
+    BUILD --> DEPLOY(["EKS / GKE Rolling Deploy"]):::last
 
     style DVC_Stages fill:#000,stroke:#B5A3FF,color:#C7C6F5
 
@@ -218,7 +218,7 @@ flowchart TD
 
 #### 1. Data Ingestion and Negation-Safe Preprocessing ([`src/data/`](src/data/))
 
-- **Stratified Split (`data_ingestion.py`)**: Streams dataset from AWS S3, drops duplicates, filters valid sentiment labels, and performs stratified `train_test_split` (`test_size=0.2`, `random_state=42`).
+- **Stratified Split (`data_ingestion.py`)**: Streams dataset from AWS S3 (`CLOUD_PROVIDER=aws`) or GCS (`CLOUD_PROVIDER=gcp`), drops duplicates, filters valid sentiment labels, and performs stratified `train_test_split` (`test_size=0.2`, `random_state=42`).
 - **Negation Preservation (`data_preprocessing.py`)**: Strips HTML/URLs/punctuation, lemmatizes tokens, and explicitly retains negation words before stopword filtering:
 
 ```python
@@ -247,7 +247,7 @@ for keep in ("not", "no", "nor", "n't"):
 
 #### 4. Champion-Challenger Promotion Gate ([`model_registration.py`](src/model/model_registration.py), [`model_promotion.py`](src/model/model_promotion.py))
 
-- `model_registration.py` registers each evaluated run under `trierops_classifier` with alias `challenger` (demoting any prior `challenger` to `suspended`).
+- `model_registration.py` registers each evaluated run under `doxa_classifier` with alias `challenger` (demoting any prior `challenger` to `suspended`).
 - `tests/model_tests.py` verifies the model signature and enforces `>= 0.80` on Accuracy, Precision, Recall, and F1 before `model_promotion.py` promotes `challenger` → `champion`.
 
 #### 5. Production Serving and Observability ([`app/app.py`](app/app.py), [`Dockerfile`](Dockerfile))
@@ -265,8 +265,8 @@ Imagine you push a change or trigger a release:
 1. **Code Push (`ci.yml`)**: GitHub Actions runs `ruff` (format + lint), `mypy`, `uvx pip-audit`, `compileall`, and offline `pytest` in seconds without triggering training or deployment.
 2. **Release Trigger (`cd.yml`)**: On `workflow_dispatch` or a `v*` tag, `dvc repro` runs all 6 pipeline stages and logs the run to DagsHub.
 3. **Quality Gate**: `tests/model_tests.py` and `tests/app/test_app.py` validate the `challenger` model (`>= 80%` metrics) and inference endpoint.
-4. **Promotion & Registry**: `model_promotion.py` promotes the model to `champion`; Docker packages FastAPI + `files/models/vectorizer.pkl` and pushes `<sha>` and `latest` tags to **AWS ECR**.
-5. **EKS Rollout & Monitoring**: Kubernetes pulls the new image onto **AWS EKS**, and Prometheus/Grafana track live predictions and latency.
+4. **Promotion & Registry**: `model_promotion.py` promotes the model to `champion`; Docker packages FastAPI (`HOME=/tmp`, `tini`, non-root `appuser`) + `files/models/vectorizer.pkl` and pushes `<sha>` and `latest` tags to **AWS ECR** (or **Artifact Registry**).
+5. **EKS / GKE Rollout & Monitoring**: Kubernetes pulls the new image onto **AWS EKS** (or **GKE Autopilot**) with `readOnlyRootFilesystem: true` and `emptyDir` mounts (`/app/logs`, `/tmp`), and Prometheus/Grafana track live predictions and latency.
 
 ---
 
@@ -274,7 +274,7 @@ Imagine you push a change or trigger a release:
 
 Hyperparameters and pipeline settings are centralized in [`config/params.yml`](config/params.yml):
 
-- **`data_ingestion`**: `s3_dataset` (`"sample.csv"`), `test_size` (`0.2`), `random_state` (`42`).
+- **`data_ingestion`**: `s3_dataset` (`"sample.csv"`), `gcs_csv_filename` (`"imbd_dataset.csv"`), `test_size` (`0.2`), `random_state` (`42`).
 - **`data_preprocessing`**: `features` (`["review"]`), `target` (`"sentiment"`).
 - **`feature_engineering`**: `max_features` (`10000`), `feature` (`"review"`).
 - **`model_training`**: `target` (`"label"`), `c` (`1`), `solver` (`"liblinear"`), `penalty` (`"l1"`), `max_iter` (`10000`).
@@ -283,7 +283,7 @@ Hyperparameters and pipeline settings are centralized in [`config/params.yml`](c
 
 ## Adapting to a New Task
 
-Swapping the S3 dataset and updating [`config/params.yml`](config/params.yml) handles splits, column names, and hyperparameters. Moving to a different classification domain or label schema also requires updating:
+Swapping the S3/GCS dataset and updating [`config/params.yml`](config/params.yml) handles splits, column names, and hyperparameters. Moving to a different classification domain or label schema also requires updating:
 
 - **Text preprocessing ([`src/data/data_preprocessing.py`](src/data/data_preprocessing.py)):** Configured for English text, HTML/URL stripping, and negation-preserving stopwords (`not`, `no`, `nor`, `n't`). Adjust for non-English, code, or domain-specific inputs.
 - **Label mapping and UI ([`src/data/data_ingestion.py`](src/data/data_ingestion.py), [`app/templates/index.html`](app/templates/index.html)):** Assumes binary `positive`/`negative` (`1`/`0`) labels and renders Doxa-specific sentiment labels and GIFs. Update for multi-class or custom class names.
@@ -298,7 +298,7 @@ Swapping the S3 dataset and updating [`config/params.yml`](config/params.yml) ha
 trierops/
 ├── .github/
 │   └── workflows/
-│       ├── cd.yml                  # DVC, promotion, ECR build, EKS deploy on tag/manual
+│       ├── cd.yml                  # DVC, promotion, ECR/AR build, EKS/GKE deploy on tag/manual
 │       ├── ci.yml                  # Ruff, mypy, pip-audit, compileall & pytest on push/PR; manual DVC tests
 │       └── codeql.yml              # Weekly and main-branch Python CodeQL SAST scan
 ├── app/
@@ -374,15 +374,15 @@ cp .env.example .env
 Required variables in `.env`:
 
 ```env
-AWS_ACCESS_KEY_ID="your-aws-access-key-id"
-AWS_SECRET_ACCESS_KEY="your-aws-secret-access-key"
-AWS_DEFAULT_REGION="us-east-1"
-DATASET_BUCKET_NAME="your-s3-bucket-name"
+CLOUD_PROVIDER="gcp"
+GCP_PROJECT_ID="your-gcp-project-id"
+GCP_REGION="asia-south1"
+DATASET_BUCKET_NAME="your-dataset-bucket-name"
 DAGSHUB_URI="https://dagshub.com"
 DAGSHUB_USERNAME="your-dagshub-username"
 DAGSHUB_TOKEN="your-dagshub-token"
 DAGSHUB_REPO="your-dagshub-repo"
-ECR_REPOSITORY="trierops-app"
+AR_REPOSITORY="doxa"
 ```
 
 ### 3. Run
@@ -402,16 +402,16 @@ uv run uvicorn app.app:app --host 0.0.0.0 --port 8080
 Or run via Docker:
 
 ```bash
-docker build -t trierops-app:latest .
-docker run -p 8080:8080 --env-file .env trierops-app:latest
+docker build -t doxa:latest .
+docker run -p 8080:8080 --env-file .env doxa:latest
 ```
 
 Open `http://localhost:8080/` in your browser.
 
 ### 4. Cloud and CI/CD Deployment
 
-- **AWS EKS**: Provision cluster (`eksctl create cluster --name trierops-app-cluster --region us-east-1 --nodegroup-name trierops-app-nodes --node-type t3.small --nodes 1 --nodes-min 1 --nodes-max 1 --managed`) and update kubeconfig (`aws eks --region us-east-1 update-kubeconfig --name trierops-app-cluster`).
-- **GitHub Secrets**: Configure `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `DATASET_BUCKET_NAME`, `DAGSHUB_URI`, `DAGSHUB_USERNAME`, `DAGSHUB_TOKEN`, `DAGSHUB_REPO`, and `ECR_REPOSITORY`.
+- **GCP Artifact Registry & GKE**: Create Artifact Registry repo (`gcloud artifacts repositories create doxa --repository-format=docker --location=asia-south1`) and GKE Autopilot cluster (`gcloud container clusters create-auto doxa-cluster --region=asia-south1`).
+- **GitHub Secrets**: Configure `GCP_SA_KEY`, `GCP_PROJECT_ID`, `GCP_REGION`, `AR_REPOSITORY`, `DATASET_BUCKET_NAME`, `DAGSHUB_URI`, `DAGSHUB_USERNAME`, `DAGSHUB_TOKEN`, and `DAGSHUB_REPO`.
 - **Monitoring (EC2)**: Run Prometheus (`:9090`) scraping `/metrics` every 15s and import `observability/grafana_dashboard.json` into Grafana (`:3000`).
 
 ---

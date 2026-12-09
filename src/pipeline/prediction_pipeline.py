@@ -200,17 +200,50 @@ class PredictionPipeline:
                 if self._model is not None:
                     return self._model
 
-                version_info: ModelVersion = self._get_latest_model_version(model_name=model_name)
+                if os.getenv("USE_LOCAL_MODEL", "").strip().lower() in {"1", "true", "yes"}:
+                    logging.info("USE_LOCAL_MODEL enabled; loading local model.pkl...")
+                    self._model = self._load_local_model()
+                    return self._model
 
-                if version_info is None:
-                    raise Exception("Model not found")
+                try:
+                    version_info: ModelVersion | None = self._get_latest_model_version(
+                        model_name=model_name
+                    )
+                    if version_info is None:
+                        raise Exception("Model not found")
 
-                model_uri: str = f"runs:/{version_info.run_id}/model"
-                self._model = mlflow.pyfunc.load_model(model_uri)
-                return self._model
+                    model_uri: str = version_info.source or f"runs:/{version_info.run_id}/model"
+                    timeout_s: int = int(os.getenv("MLFLOW_LOAD_TIMEOUT_SECONDS", "20"))
+                    from concurrent.futures import ThreadPoolExecutor
+
+                    pool = ThreadPoolExecutor(max_workers=1)
+                    try:
+                        future = pool.submit(mlflow.pyfunc.load_model, model_uri)
+                        self._model = future.result(timeout=timeout_s)
+                    finally:
+                        pool.shutdown(wait=False, cancel_futures=True)
+                    return self._model
+                except Exception as exc:
+                    local_path = os.path.join("files", "models", "model.pkl")
+                    if os.path.exists(local_path):
+                        logging.warning(
+                            "MLflow model load failed/timed out (%s); falling back to %s",
+                            exc,
+                            local_path,
+                        )
+                        self._model = self._load_local_model(local_path)
+                        return self._model
+                    raise
 
         except Exception as e:
             raise MyException(e, sys) from e
+
+    def _load_local_model(self, model_filepath: str = "files/models/model.pkl") -> Any:
+        """Load a locally persisted model artifact as a fallback."""
+        import dill
+
+        with open(model_filepath, "rb") as f:
+            return dill.load(f)
 
     def preheat(self) -> None:
         """

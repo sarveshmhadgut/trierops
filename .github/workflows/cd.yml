@@ -54,7 +54,7 @@ jobs:
       - name: Run Model Tests
         env:
           MLFLOW_STAGE: Staging
-        run: uv run python tests/model_tests.py
+        run: uv run python -m tests.model_tests
 
       - name: Run App Tests
         run: uv run pytest tests/app/test_app.py

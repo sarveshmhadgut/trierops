@@ -3,10 +3,12 @@ name: TrierOps CD
 on:
   workflow_dispatch:
   push:
-    branches:
-      - infra/gcp
     tags:
       - 'v*'
+  workflow_run:
+    workflows: ["TrierOps CI"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -14,7 +16,10 @@ permissions:
 jobs:
   prepare-artifact:
     name: Run Pipeline and Package Vectorizer
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/infra/gcp'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     env:
       CLOUD_PROVIDER: gcp
@@ -74,7 +79,6 @@ jobs:
   build:
     name: Build and Push Docker Image
     needs: prepare-artifact
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/infra/gcp'
     runs-on: ubuntu-latest
 
     steps:

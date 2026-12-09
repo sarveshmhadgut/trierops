@@ -45,6 +45,9 @@ jobs:
       - name: Sync Dependencies
         run: uv sync --frozen --all-extras --dev
 
+      - name: Download NLTK Data
+        run: uv run python -c "import nltk; nltk.download('stopwords'); nltk.download('wordnet')"
+
       - name: Run DVC Pipeline
         run: uv run dvc repro
 

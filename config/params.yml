@@ -1,7 +1,7 @@
 data_ingestion:
   s3_dataset: "sample.csv"
   s3_csv_filename: "imdb.csv"
-  gcs_csv_filename: "imbd_dataset.csv"
+  gcs_csv_filename: "sample.csv"
   test_size: 0.2
   random_state: 42
 

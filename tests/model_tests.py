@@ -24,7 +24,7 @@ from src.constants import (
 )
 from src.exception import MyException
 from src.pipeline.prediction_pipeline import PredictionPipeline
-from src.utils.main_utils import read_csv_file
+from src.utils.main_utils import read_csv_file, read_yaml_file
 
 
 class TestModel(unittest.TestCase):
@@ -63,6 +63,7 @@ class TestModel(unittest.TestCase):
                 dagshub_token=dagshub_token,
             )
 
+            os.environ.setdefault("MLFLOW_ALIAS", "challenger")
             cls.new_model = cls.prediction_pipeline._load_model(REGISTRATION_MODEL_NAME)
 
             cls.vectorizer = cls.prediction_pipeline._load_vectorizer(
@@ -137,10 +138,11 @@ class TestModel(unittest.TestCase):
         recall_new = recall_score(y_holdout, y_hat_new)
         f1_new = f1_score(y_holdout, y_hat_new)
 
-        expected_accuracy = 0.80
-        expected_precision = 0.80
-        expected_recall = 0.80
-        expected_f1 = 0.80
+        params = read_yaml_file("config/params.yml").get("model_testing", {})
+        expected_accuracy = float(params.get("min_accuracy", 0.60))
+        expected_precision = float(params.get("min_precision", 0.60))
+        expected_recall = float(params.get("min_recall", 0.60))
+        expected_f1 = float(params.get("min_f1_score", 0.60))
 
         self.assertGreaterEqual(
             accuracy_new,

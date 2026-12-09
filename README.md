@@ -365,7 +365,7 @@ uv sync --frozen --all-extras --dev
 
 ### 2. Configure
 
-Copy `.env.example` to `.env` and fill in your AWS and DagsHub credentials:
+Copy `.env.example` to `.env` and fill in your AWS/GCP and DagsHub credentials:
 
 ```bash
 cp .env.example .env
@@ -420,4 +420,4 @@ Open `http://localhost:8080/` in your browser.
 
 - **`tests/model_tests.py` fails locally with missing DagsHub credentials:** Ensure `.env` is populated from `.env.example` (`DAGSHUB_URI`, `DAGSHUB_USERNAME`, `DAGSHUB_TOKEN`, `DAGSHUB_REPO`) and `dvc repro` has produced `files/models/vectorizer.pkl`.
 - **Docker container fails `HEALTHCHECK` on startup:** Check that `files/models/vectorizer.pkl` was copied into the image and DagsHub environment variables are passed via `--env-file .env`.
-- **GitHub push only triggers lint checks:** By design, `.github/workflows/ci.yml` runs `ruff`, `mypy`, `pip-audit`, `compileall`, and offline `pytest` on every push/PR; trigger `.github/workflows/cd.yml` via `workflow_dispatch` or a `v*` tag to run full training, ECR push, and EKS rollout.
+- **GitHub push only triggers lint checks:** By design, `.github/workflows/ci.yml` runs `ruff`, `mypy`, `pip-audit`, `compileall`, and offline `pytest` on every push/PR; trigger `.github/workflows/cd.yml` via `workflow_dispatch` or a `v*` tag to run full training, Artifact Registry push, and GKE rollout.

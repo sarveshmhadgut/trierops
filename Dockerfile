@@ -43,10 +43,11 @@ COPY src/exception/ src/exception/
 COPY files/models/vectorizer.pkl files/models/vectorizer.pkl
 COPY app/ app/
 
-RUN addgroup --system app && adduser --system --ingroup app appuser \
-    && chown -R appuser:app /app
+RUN addgroup --system --gid 1000 app && adduser --system --uid 1000 --ingroup app appuser \
+    && chown -R appuser:app /app \
+    && chmod -R go-w /app/nltk_data
 
-USER appuser
+USER 1000
 
 EXPOSE 8080
 

@@ -9,9 +9,8 @@ stages:
       size: 8982
     params:
       config/params.yml:
-        data_ingestion.gcs_csv_filename: imbd_dataset.csv
+        data_ingestion.dataset_filename: imdb.csv
         data_ingestion.random_state: 42
-        data_ingestion.s3_dataset: sample.csv
         data_ingestion.test_size: 0.2
     outs:
     - path: data/raw
@@ -67,7 +66,7 @@ stages:
       nfiles: 2
     - path: files/models/vectorizer.pkl
       hash: md5
-      md5: 95bb0cca9b787351199f55bcf5519853
+      md5: 4cf2b9be6e97346129d581dbe87d8f3a
       size: 368091
   model_training:
     cmd: uv run python -m src.model.model_training
@@ -79,7 +78,7 @@ stages:
       nfiles: 2
     - path: files/models/vectorizer.pkl
       hash: md5
-      md5: 95bb0cca9b787351199f55bcf5519853
+      md5: 4cf2b9be6e97346129d581dbe87d8f3a
       size: 368091
     - path: src/model/model_training.py
       hash: md5
@@ -95,7 +94,7 @@ stages:
     outs:
     - path: files/models/model.pkl
       hash: md5
-      md5: 103ef9b325a3b4e1934ce82ad24d6318
+      md5: f3bc4a03267440ddd3dd8bd1da904eee
       size: 229800
   model_evaluation:
     cmd: uv run python -m src.model.model_evaluation
@@ -107,30 +106,30 @@ stages:
       nfiles: 2
     - path: files/models/model.pkl
       hash: md5
-      md5: 103ef9b325a3b4e1934ce82ad24d6318
+      md5: f3bc4a03267440ddd3dd8bd1da904eee
       size: 229800
     - path: src/model/model_evaluation.py
       hash: md5
-      md5: 315d3244e30af1e5162d1b4f9baf97b6
-      size: 10367
+      md5: a7b8eb3cd6c4b48dc4d4772a30ed000d
+      size: 10950
     params:
       config/params.yml:
         model_training.target: label
     outs:
     - path: files/reports/metrics.json
       hash: md5
-      md5: db394dd87c55118add84d35971c03910
+      md5: f4ff6ccd2bf7c5fd6ff68d98fb30d7c1
       size: 216
     - path: files/reports/model_info.json
       hash: md5
-      md5: 9de49448ac8b21bcc9b949d5de7bf5a9
+      md5: ffa8ba38118507f35915bb75ca288f31
       size: 142
   model_registration:
     cmd: uv run python -m src.model.model_registration
     deps:
     - path: files/reports/model_info.json
       hash: md5
-      md5: 9de49448ac8b21bcc9b949d5de7bf5a9
+      md5: ffa8ba38118507f35915bb75ca288f31
       size: 142
     - path: src/model/model_registration.py
       hash: md5

@@ -5,6 +5,10 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_run:
+    workflows: ["TrierOps CI"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -12,7 +16,10 @@ permissions:
 jobs:
   prepare-artifact:
     name: Run Pipeline and Package Vectorizer
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     env:
       CLOUD_PROVIDER: gcp
@@ -30,7 +37,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
       - name: Authenticate to GCP
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
@@ -45,13 +52,16 @@ jobs:
       - name: Sync Dependencies
         run: uv sync --frozen --all-extras --dev
 
+      - name: Download NLTK Data
+        run: uv run python -c "import nltk; nltk.download('stopwords'); nltk.download('wordnet'); nltk.download('punkt_tab')"
+
       - name: Run DVC Pipeline
         run: uv run dvc repro
 
       - name: Run Model Tests
         env:
           MLFLOW_STAGE: Staging
-        run: uv run python tests/model_tests.py
+        run: uv run python -m tests.model_tests
 
       - name: Run App Tests
         run: uv run pytest tests/app/test_app.py
@@ -69,7 +79,6 @@ jobs:
   build:
     name: Build and Push Docker Image
     needs: prepare-artifact
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
     steps:
@@ -83,12 +92,12 @@ jobs:
           path: files/models
 
       - name: Authenticate to GCP
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f  # v2
 
       - name: Configure Docker for Artifact Registry
         env:
@@ -112,7 +121,10 @@ jobs:
   deploy:
     name: Deploy to GKE
     needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
 
     steps:
@@ -120,12 +132,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
       - name: Authenticate to GCP
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Get GKE Credentials
-        uses: google-github-actions/get-gke-credentials@v2
+        uses: google-github-actions/get-gke-credentials@64bc7249bbcf78056bb92f14d3cedc2da193946c  # v2
         with:
           cluster_name: doxa-cluster
           location: ${{ secrets.GCP_REGION }}

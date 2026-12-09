@@ -5,7 +5,7 @@ metadata:
   labels:
     app: doxa
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: doxa
@@ -23,6 +23,7 @@ spec:
         image: $AR_REGISTRY/$GCP_PROJECT_ID/$AR_REPOSITORY/$AR_REPOSITORY:$IMAGE_TAG
         securityContext:
           runAsNonRoot: true
+          runAsUser: 1000
           readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
           capabilities:
@@ -31,6 +32,8 @@ spec:
         volumeMounts:
         - name: logs-tmp
           mountPath: /app/logs
+        - name: data-tmp
+          mountPath: /app/data
         - name: tmp
           mountPath: /tmp
         ports:
@@ -41,7 +44,7 @@ spec:
             port: 8080
           periodSeconds: 5
           timeoutSeconds: 5
-          failureThreshold: 12
+          failureThreshold: 24
         livenessProbe:
           httpGet:
             path: /healthz
@@ -75,6 +78,8 @@ spec:
       volumes:
       - name: logs-tmp
         emptyDir: {}
+      - name: data-tmp
+        emptyDir: {}
       - name: tmp
         emptyDir: {}
 ---
@@ -82,10 +87,29 @@ apiVersion: v1
 kind: Service
 metadata:
   name: doxa
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
 spec:
   selector:
     app: doxa
   ports:
   - port: 8080
     targetPort: 8080
-  type: LoadBalancer
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: doxa-ingress
+spec:
+  ingressClassName: gce
+  rules:
+  - http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: doxa
+            port:
+              number: 8080

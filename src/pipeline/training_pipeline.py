@@ -241,47 +241,47 @@ class TrainPipeline:
             MyException: If the pipeline fails.
         """
         try:
-            print("=" * terminal_width)
+            logging.info("=" * terminal_width)
             logging.info("Training Pipeline")
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 1: Data Ingestion
             logging.info("Stage 1: Data Ingestion")
             self.start_data_ingestion()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 2: Data Preprocessing
             logging.info("Stage 2: Data Preprocessing")
             self.start_data_preprocessing()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 3: Feature Engineering
             logging.info("Stage 3: Feature Engineering")
             self.start_feature_engineering()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 4: Model Training
             logging.info("Stage 4: Model Training")
             self.start_model_training()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 5: Model Evaluation
             logging.info("Stage 5: Model Evaluation")
             self.start_model_evaluation()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             # Stage 6: Model Registration
             logging.info("Stage 6: Model Registration")
             self.start_model_registration()
-            print("-" * terminal_width)
+            logging.info("-" * terminal_width)
 
             logging.info("Training pipeline completed.")
-            print("=" * terminal_width)
+            logging.info("=" * terminal_width)
 
         except Exception as e:
-            print("=" * terminal_width)
+            logging.info("=" * terminal_width)
             logging.info("Training pipeline failed!")
-            print("=" * terminal_width)
+            logging.info("=" * terminal_width)
             raise MyException(e, sys) from e
 
 

@@ -24,17 +24,12 @@ CLOUD_PROVIDER: str = "CLOUD_PROVIDER"
 AWS_ACCESS_KEY_ID: str = "AWS_ACCESS_KEY_ID"
 AWS_SECRET_ACCESS_KEY: str = "AWS_SECRET_ACCESS_KEY"
 AWS_REGION: str = "AWS_DEFAULT_REGION"
-AWS_CSV_FILENAME: str = str(_PARAMS.get("data_ingestion", {}).get("s3_csv_filename", "imdb.csv"))
+AWS_CSV_FILENAME: str = str(_PARAMS.get("data_ingestion", {}).get("dataset_filename", "imdb.csv"))
 
 # gcp setup
 GCP_PROJECT_ID: str = "GCP_PROJECT_ID"
 GCP_REGION: str = "GCP_REGION"
-GCS_CSV_FILENAME: str = str(
-    _PARAMS.get("data_ingestion", {}).get(
-        "gcs_csv_filename",
-        _PARAMS.get("data_ingestion", {}).get("s3_csv_filename", "imdb.csv"),
-    )
-)
+GCS_CSV_FILENAME: str = str(_PARAMS.get("data_ingestion", {}).get("dataset_filename", "imdb.csv"))
 
 # dagshub setup
 DAGSHUB_URI: str = "DAGSHUB_URI"

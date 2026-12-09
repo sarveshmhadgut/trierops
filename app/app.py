@@ -268,6 +268,17 @@ def home(request: Request) -> Response:
         503: {"model": ErrorResponse},
     },
 )
+@app.post(
+    "/api/v1/predict",
+    response_class=HTMLResponse,
+    summary="Predict review sentiment (v1)",
+    tags=["Inference"],
+    responses={
+        422: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
 def predict(request: Request, text: str = Form(..., min_length=1, max_length=10000)) -> Response:
     REQUEST_COUNT.labels(method="POST", endpoint="/predict").inc()
 
@@ -289,9 +300,11 @@ def predict(request: Request, text: str = Form(..., min_length=1, max_length=100
         PREDICTION_COUNT.labels(prediction=str(prediction)).inc()
         update_system_metrics()
 
-        return templates.TemplateResponse(
-            request, "index.html", {"result": prediction, "text": text}
-        )
+        if _wants_html(request):
+            return templates.TemplateResponse(
+                request, "index.html", {"result": prediction, "text": text}
+            )
+        return JSONResponse(status_code=200, content={"prediction": prediction})
     except Exception:
         raise
     finally:
@@ -318,7 +331,7 @@ async def healthz() -> JSONResponse:
 async def readyz() -> JSONResponse:
     if _is_shutting_down:
         return JSONResponse(status_code=503, content={"status": "shutting_down"})
-    pipeline = get_pipeline()
+    pipeline = await asyncio.to_thread(get_pipeline)
     if (
         getattr(pipeline, "_model", None) is not None
         and getattr(pipeline, "_vectorizer", None) is not None

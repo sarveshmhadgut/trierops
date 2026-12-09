@@ -32,6 +32,8 @@ spec:
         volumeMounts:
         - name: logs-tmp
           mountPath: /app/logs
+        - name: data-tmp
+          mountPath: /app/data
         - name: tmp
           mountPath: /tmp
         ports:
@@ -75,6 +77,8 @@ spec:
             name: app-secrets
       volumes:
       - name: logs-tmp
+        emptyDir: {}
+      - name: data-tmp
         emptyDir: {}
       - name: tmp
         emptyDir: {}

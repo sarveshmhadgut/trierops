@@ -240,10 +240,9 @@ class PredictionPipeline:
 
     def _load_local_model(self, model_filepath: str = "files/models/model.pkl") -> Any:
         """Load a locally persisted model artifact as a fallback."""
-        import dill
+        from src.utils.main_utils import load_object
 
-        with open(model_filepath, "rb") as f:
-            return dill.load(f)
+        return load_object(model_filepath)
 
     def preheat(self) -> None:
         """

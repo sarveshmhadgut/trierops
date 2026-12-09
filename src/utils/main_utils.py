@@ -112,6 +112,17 @@ def load_object(filepath: str, **kwargs: Any) -> Any:
         MyException: If loading fails.
     """
     try:
+        sha_path = f"{filepath}.sha256"
+        if os.path.exists(sha_path):
+            import hashlib
+
+            with open(sha_path, encoding="utf-8") as sf:
+                expected = sf.read().strip().split()[0]
+            with open(filepath, "rb") as f:
+                actual = hashlib.sha256(f.read()).hexdigest()
+            if actual != expected:
+                raise ValueError(f"SHA-256 mismatch for {filepath}")
+
         with open(filepath, "rb") as f:
             obj = dill_load(f, **kwargs)
 

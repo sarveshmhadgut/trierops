@@ -2,6 +2,7 @@
 TrierOps centralized console and rotating file logger configuration.
 """
 
+import json
 import logging
 import os
 from datetime import datetime
@@ -29,6 +30,22 @@ os.makedirs(logs_dirpath, exist_ok=True)
 log_filepath: str = os.path.join(logs_dirpath, LOG_FILE_FORMAT)
 
 
+class JsonFormatter(logging.Formatter):
+    """Structured JSON log formatter."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, str] = {
+            "timestamp": self.formatTime(record, self.datefmt),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        request_id = getattr(record, "request_id", None)
+        if request_id:
+            payload["request_id"] = str(request_id)
+        return json.dumps(payload)
+
+
 def config_logger() -> None:
     """
     Configures the root logger with a colored console handler and a rotating file handler.
@@ -47,9 +64,7 @@ def config_logger() -> None:
     logger: logging.Logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
 
-    file_format: logging.Formatter = logging.Formatter(
-        "[ %(asctime)s ] %(name)s - %(levelname)s - %(message)s"
-    )
+    file_format: logging.Formatter = JsonFormatter()
     console_format: colorlog.ColoredFormatter = colorlog.ColoredFormatter(
         "[ %(asctime)s ] %(name)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
         datefmt=None,

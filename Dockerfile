@@ -46,7 +46,7 @@ COPY app/ app/
 RUN addgroup --system app && adduser --system --ingroup app appuser \
     && chown -R appuser:app /app
 
-USER appuser
+USER 1000
 
 EXPOSE 8080
 

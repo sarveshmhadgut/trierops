@@ -23,6 +23,7 @@ spec:
         image: $AR_REGISTRY/$GCP_PROJECT_ID/$AR_REPOSITORY/$AR_REPOSITORY:$IMAGE_TAG
         securityContext:
           runAsNonRoot: true
+          runAsUser: 1000
           readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
           capabilities:

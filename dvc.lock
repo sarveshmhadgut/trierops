@@ -9,9 +9,8 @@ stages:
       size: 8982
     params:
       config/params.yml:
-        data_ingestion.gcs_csv_filename: imbd_dataset.csv
+        data_ingestion.dataset_filename: imdb.csv
         data_ingestion.random_state: 42
-        data_ingestion.s3_dataset: sample.csv
         data_ingestion.test_size: 0.2
     outs:
     - path: data/raw
@@ -111,8 +110,8 @@ stages:
       size: 229800
     - path: src/model/model_evaluation.py
       hash: md5
-      md5: 315d3244e30af1e5162d1b4f9baf97b6
-      size: 10367
+      md5: a7b8eb3cd6c4b48dc4d4772a30ed000d
+      size: 10950
     params:
       config/params.yml:
         model_training.target: label
@@ -123,14 +122,14 @@ stages:
       size: 216
     - path: files/reports/model_info.json
       hash: md5
-      md5: 9de49448ac8b21bcc9b949d5de7bf5a9
+      md5: d14891783c7a01f97bb34c9495d62c55
       size: 142
   model_registration:
     cmd: uv run python -m src.model.model_registration
     deps:
     - path: files/reports/model_info.json
       hash: md5
-      md5: 9de49448ac8b21bcc9b949d5de7bf5a9
+      md5: d14891783c7a01f97bb34c9495d62c55
       size: 142
     - path: src/model/model_registration.py
       hash: md5

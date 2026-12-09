@@ -5,8 +5,7 @@ stages:
     - src/data/data_ingestion.py
     params:
     - config/params.yml:
-      - data_ingestion.s3_dataset
-      - data_ingestion.gcs_csv_filename
+      - data_ingestion.dataset_filename
       - data_ingestion.test_size
       - data_ingestion.random_state
     outs:
